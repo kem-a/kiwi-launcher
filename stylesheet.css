@@ -5,6 +5,7 @@
  * -----------------
  * – Popup colours are defined per theme in the .light / .dark blocks; the
  *   class is set in JS from the desktop's Dark Style setting.
+ * – The popup background is set in JS (POPUP_COLORS), as its opacity is a setting.
  * – Everything else (icon sizes, spacing, border-radius, animations) is
  *   defined here.
  */
@@ -18,13 +19,11 @@
 }
 
 .compact-launcher.dark {
-    background-color: #202020;
     border: 1px solid #3c3c3c;
     color: #ffffff;
 }
 
 .compact-launcher.light {
-    background-color: #888888;
     border: 1px solid #b4b4b4;
     color: #000000;
 }

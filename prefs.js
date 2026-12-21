@@ -168,6 +168,18 @@ export default class CompactLauncherPreferences extends ExtensionPreferences {
             settings, 'grid-margin-px', 0, 120, 2
         ));
 
+        // Group: Background
+        const backgroundGroup = new Adw.PreferencesGroup({
+            title: _('Popup Background'),
+        });
+        layoutPage.add(backgroundGroup);
+
+        backgroundGroup.add(_makeSpinRow(
+            _('Background opacity (%)'),
+            _('100 is solid. Below 100, the Blur my Shell extension blurs the area behind the popup if its popup blur is on.'),
+            settings, 'background-opacity', 0, 100, 5
+        ));
+
         // Group: Position
         const posGroup = new Adw.PreferencesGroup({
             title: _('Popup Position'),
@@ -635,7 +647,7 @@ function _resetToDefaults(settings) {
         'icon-size', 'cell-width', 'cell-height',
         'col-spacing', 'row-spacing',
         'show-dock-icon', 'dock-icon',
-        'popup-width', 'popup-height', 'grid-margin-px',
+        'popup-width', 'popup-height', 'grid-margin-px', 'background-opacity',
         'top-fraction', 'bottom-fraction',
         'min-cols', 'max-cols',
         'hide-show-apps-button', 'dock-position', 'dock-slot',

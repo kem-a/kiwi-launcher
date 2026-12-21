@@ -127,6 +127,7 @@ Open the settings window via the **Extensions** app and choose **Extension Setti
 |---|---|
 | Width / Max height (px) | Popup dimensions in pixels |
 | Grid inset (px) | Inset subtracted when fitting columns (prevents overflow) |
+| Background opacity (%) | 100 = solid. Below 100, the Blur my Shell extension (if installed, with popup blur on) blurs behind the popup |
 | Top gap (fraction) | Minimum distance from the top of the monitor |
 | Bottom gap (fraction) | Primary anchor — popup bottom edge sits above the dock |
 | Min / Max columns | Column count bounds (0 = automatic max) |

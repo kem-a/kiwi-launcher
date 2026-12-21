@@ -88,6 +88,12 @@ const MAX_RECENT_APPS = 20;
 const GRID_PADDING = 20;   // px, horizontal padding of .compact-launcher-grid
 const TILE_PADDING = 8;    // px, vertical padding of .compact-launcher-app-icon
 
+// Popup background RGB per theme, combined with the background-opacity setting
+const POPUP_COLORS = {dark: '32, 32, 32', light: '136, 136, 136'};
+
+// Blur my Shell blurs behind actors that carry this class
+const BLUR_CLASS = 'bms-popup-blur-target';
+
 // Filter label → freedesktop.org categories. An app may match several filters.
 const CATEGORIES = [
     ['Utilities', ['Utility', 'System', 'Settings']],
@@ -684,7 +690,12 @@ class CompactLauncherPopup {
 
         try {
             const isDark = St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_DARK;
-            this._popup.style_class = `compact-launcher ${isDark ? 'dark' : 'light'}`;
+            const theme = isDark ? 'dark' : 'light';
+            const opacity = this._settings.get_int('background-opacity');
+            this._popup.style_class =
+                `compact-launcher ${theme}${opacity < 100 ? ` ${BLUR_CLASS}` : ''}`;
+            this._popup.set_style(
+                `background-color: rgba(${POPUP_COLORS[theme]}, ${opacity / 100});`);
             this._popup.set_size(popupW, popupMaxH);
 
             const colSpacing = this._settings.get_int('col-spacing');

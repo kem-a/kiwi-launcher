@@ -88,6 +88,13 @@
       <range min="0" max="120"/>
     </key>
 
+    <key name="background-opacity" type="i">
+      <default>100</default>
+      <summary>Popup background opacity (%)</summary>
+      <description>Opacity of the popup background. Below 100, Blur my Shell can blur the area behind the popup.</description>
+      <range min="0" max="100"/>
+    </key>
+
     <!-- ── Popup position ─────────────────────────────────────────────────── -->
 
     <key name="top-fraction" type="d">
