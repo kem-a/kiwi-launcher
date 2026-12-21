@@ -19,6 +19,8 @@ import Pango from 'gi://Pango';
 import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {DashItemContainer} from 'resource:///org/gnome/shell/ui/dash.js';
+import {BaseIcon} from 'resource:///org/gnome/shell/ui/iconGrid.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {ensureActorVisibleInScrollView} from 'resource:///org/gnome/shell/misc/animationUtils.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -31,7 +33,6 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 //   icon-size              = 64    px
 //   cell-width             = 104   px
 //   cell-height            = 104   px
-//   dock-icon-size         = 48    px
 //   col-spacing            = 0     px
 //   row-spacing            = 0     px
 //   popup-width            = 960   px
@@ -111,7 +112,7 @@ function _getFilterLabels(appInfo) {
 // ── AppIcon ───────────────────────────────────────────────────────────────────
 
 /**
- * One application tile: icon + label, with a subtle hover zoom.
+ * One application tile: icon + label.
  */
 const AppIcon = GObject.registerClass(
 class CompactLauncherAppIcon extends St.Button {
@@ -124,8 +125,6 @@ class CompactLauncherAppIcon extends St.Button {
             style_class: 'compact-launcher-app-icon',
             can_focus: true,
             reactive: true,
-            track_hover: true,
-            pivot_point: new Graphene.Point({x: 0.5, y: 0.5}),
             // Width is set in _fillGrid() so the columns span the popup.
             style: `min-height: ${cellHeight - 2 * TILE_PADDING}px;`,
         });
@@ -157,16 +156,6 @@ class CompactLauncherAppIcon extends St.Button {
         });
         label.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
         box.add_child(label);
-
-        // ── Hover zoom ────────────────────────────────────────────────────────
-        this.connectObject('notify::hover', () => {
-            this.ease({
-                scale_x: this.hover ? 1.13 : 1.0,
-                scale_y: this.hover ? 1.13 : 1.0,
-                duration: 120,
-                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-            });
-        }, this);
     }
 });
 
@@ -748,7 +737,8 @@ class CompactLauncherPopup {
             scale_x: 1.0,
             scale_y: 1.0,
             duration: this._settings.get_int('animation-time'),
-            mode: Clutter.AnimationMode.EASE_OUT_BACK,
+            // No overshooting mode here: opacity wraps around past 255 and flashes
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         });
         this._overlay.set_opacity(0);
         this._overlay.ease({
@@ -929,7 +919,7 @@ class DashLauncherButton {
     constructor(launcher, settings) {
         this._launcher      = launcher;
         this._settings      = settings;
-        this._containers    = [];    // one St.Button per dock
+        this._containers    = [];    // one DashItemContainer per dock
         this._dashes        = [];    // parallel array: the DockDash for each container
         this._addedBoxes    = new Set(); // tracks boxes we already inserted into
         this._retryTimerIds = [];
@@ -939,33 +929,35 @@ class DashLauncherButton {
         this._contextMenu   = null;
         this._menuManager   = null;
         this._destroyed     = false;
+
+        // Docks can disappear while no monitor is connected
+        Main.layoutManager.connectObject('monitors-changed', () => this._queueInsert(), this);
     }
 
     // ── Build one dock icon button ────────────────────────────────────────────
 
-    _makeButton() {
+    // Same structure as the dock's own icons, so its theming applies.
+    _makeButton(dash) {
         const btn = new St.Button({
-            style_class: 'app-well-app compact-launcher-dash-btn',
+            style_class: 'show-apps compact-launcher-dash-btn',
             can_focus: true,
             reactive: true,
             track_hover: true,
         });
 
-        const iconWidget = new St.Widget({
-            style_class: 'overview-icon',
-            layout_manager: new Clutter.BinLayout(),
-            x_expand: true,
-            y_expand: true,
+        const icon = new BaseIcon('', {
+            setSizeManually: true,
+            showLabel: false,
+            createIcon: size => new St.Icon({
+                gicon: _dockGicon(this._settings.get_string('dock-icon')),
+                fallback_icon_name: DEFAULT_DOCK_ICON,
+                icon_size: size,
+            }),
         });
-        iconWidget.add_child(new St.Icon({
-            gicon: _dockGicon(this._settings.get_string('dock-icon')),
-            fallback_icon_name: DEFAULT_DOCK_ICON,
-            style_class: 'compact-launcher-dash-icon',
-            // The dock normally overrides this at runtime via its own theming;
-            // dock-icon-size from GSettings is the authoritative fallback.
-            icon_size: this._settings.get_int('dock-icon-size'),
-        }));
-        btn.set_child(iconWidget);
+        icon.y_align = Clutter.ActorAlign.CENTER;
+        icon.setIconSize(dash.iconSize);
+        dash.connectObject('icon-size-changed', () => icon.setIconSize(dash.iconSize), btn);
+        btn.set_child(icon);
 
         // Primary handler: fires directly on the button before the dock sees it.
         // The captured-event below is a belt-and-suspenders fallback.
@@ -983,7 +975,10 @@ class DashLauncherButton {
             else           this._hideTooltip();
         }, this);
 
-        return btn;
+        const item = new DashItemContainer();
+        item.setChild(btn);
+        item.show(false);
+        return item;
     }
 
     _setupContextMenu(anchor) {
@@ -996,6 +991,17 @@ class DashLauncherButton {
         });
         Main.uiGroup.add_child(this._contextMenu.actor);
         this._contextMenu.actor.hide();
+    }
+
+    _destroyContextMenu() {
+        if (this._menuManager) {
+            this._menuManager.removeMenu(this._contextMenu);
+            this._menuManager = null;
+        }
+        if (this._contextMenu) {
+            this._contextMenu.destroy();
+            this._contextMenu = null;
+        }
     }
 
     // ── Tooltip ───────────────────────────────────────────────────────────────
@@ -1054,6 +1060,28 @@ class DashLauncherButton {
         });
     }
 
+    // The replacement dock does not exist yet when the old one goes away.
+    _queueInsert() {
+        this._clearRetryTimers();
+        const id = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._retryTimerIds = [];
+            this.addToDash();
+            return GLib.SOURCE_REMOVE;
+        });
+        this._retryTimerIds.push(id);
+    }
+
+    // The dock was destroyed, and our button with it: forget both, then re-add.
+    _onButtonDestroyed(box, dash, btn) {
+        this._containers = this._containers.filter(b => b !== btn);
+        this._dashes     = this._dashes.filter(d => d !== dash);
+        this._addedBoxes.delete(box);
+        this._hideTooltip();
+        if (this._contextMenu?.sourceActor === btn)
+            this._destroyContextMenu();
+        this._queueInsert();
+    }
+
     _clearRetryTimers() {
         if (this._retryTimerIds && this._retryTimerIds.length > 0) {
             for (const id of this._retryTimerIds) {
@@ -1072,13 +1100,15 @@ class DashLauncherButton {
                 entries.forEach(({box, dash}, idx) => {
                     if (this._addedBoxes.has(box)) return;
 
-                    const btn = this._makeButton();
+                    const btn = this._makeButton(dash);
                     if (!this._contextMenu) this._setupContextMenu(btn);
                     try {
                         this._attachButton(box, dash, btn);
                         this._containers.push(btn);
                         this._dashes.push(dash);
                         this._addedBoxes.add(box);
+                        btn.connectObject('destroy',
+                            () => this._onButtonDestroyed(box, dash, btn), this);
                         addedNew = true;
                         console.debug(`[CompactLauncher] button inserted in dock ${idx}`);
 
@@ -1221,6 +1251,7 @@ class DashLauncherButton {
 
     destroy() {
         this._destroyed = true;
+        Main.layoutManager.disconnectObject(this);
         this._clearRetryTimers();
 
         // Drop the overrides from _attachButton()
@@ -1251,17 +1282,11 @@ class DashLauncherButton {
             this._tooltip = null;
         }
 
-        if (this._menuManager) {
-            this._menuManager.removeMenu(this._contextMenu);
-            this._menuManager = null;
-        }
-        if (this._contextMenu) {
-            this._contextMenu.destroy();
-            this._contextMenu = null;
-        }
+        this._destroyContextMenu();
 
         for (const btn of this._containers) {
             btn.disconnectObject(this);
+            btn.child.disconnectObject(this);
             try { btn.get_parent()?.remove_child(btn); } catch (_e) {}
             btn.destroy();
         }

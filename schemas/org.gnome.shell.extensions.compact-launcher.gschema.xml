@@ -65,13 +65,6 @@
       <description>Icon theme name or absolute path of an image file. Empty = default icon.</description>
     </key>
 
-    <key name="dock-icon-size" type="i">
-      <default>48</default>
-      <summary>Dock icon size (px)</summary>
-      <description>Fallback size of the extension icon in the dock. The dock may override this value at runtime.</description>
-      <range min="16" max="96"/>
-    </key>
-
     <!-- ── Popup dimensions ───────────────────────────────────────────────── -->
 
     <key name="popup-width" type="i">

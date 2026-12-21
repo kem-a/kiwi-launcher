@@ -100,11 +100,6 @@ export default class CompactLauncherPreferences extends ExtensionPreferences {
             _('Custom icon: name or file path (empty = default)'),
             settings, 'dock-icon'
         ));
-        dockRow.add_row(_makeSpinRow(
-            _('Dock icon size (px)'),
-            _('Fallback size. The dock may override this value at runtime.'),
-            settings, 'dock-icon-size', 16, 96, 8
-        ));
         dockRow.add_row(_makeComboRow(
             _('Button position in dock'),
             _('Where the launcher button appears in the dock.'),
@@ -639,7 +634,7 @@ function _resetToDefaults(settings) {
         'animation-time',
         'icon-size', 'cell-width', 'cell-height',
         'col-spacing', 'row-spacing',
-        'show-dock-icon', 'dock-icon', 'dock-icon-size',
+        'show-dock-icon', 'dock-icon',
         'popup-width', 'popup-height', 'grid-margin-px',
         'top-fraction', 'bottom-fraction',
         'min-cols', 'max-cols',

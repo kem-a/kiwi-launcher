@@ -161,12 +161,11 @@
     /* Keep the vertical padding in sync with TILE_PADDING in extension.js */
     padding: 8px;
     border-radius: 12px;
-    /* Background transition for hover highlight */
+    /* Background transition for the focus highlight */
     transition-duration: 120ms;
     transition-timing-function: ease-out;
 }
 
-.dark .compact-launcher-app-icon:hover,
 .dark .compact-launcher-app-icon:focus,
 .dark .compact-launcher-more:hover,
 .dark .compact-launcher-more:focus {
@@ -177,7 +176,6 @@
     background-color: rgba(255, 255, 255, 0.18);
 }
 
-.light .compact-launcher-app-icon:hover,
 .light .compact-launcher-app-icon:focus,
 .light .compact-launcher-more:hover,
 .light .compact-launcher-more:focus {
@@ -191,7 +189,7 @@
 /* ── App name label ───────────────────────────────────────────────────────── */
 
 .compact-launcher-app-label {
-    font-size: 13px;
+    font-size: 1em;
     text-align: center;
     padding-top: 5px;
     /* colour intentionally omitted – inherits from .compact-launcher */
@@ -206,31 +204,4 @@
  */
 .compact-launcher-panel-btn {
     margin-left: 2px;
-}
-
-/* ── Dash integration ─────────────────────────────────────────────────────── */
-
-/*
- * The dash button container matches the sizing of a DashItemContainer.
- * "app-well-app" on the inner St.Button already provides hover / focus
- * states that match the rest of the dash icons.
- */
-.compact-launcher-dash-item {
-    /* Let the dash box determine height */
-}
-
-.compact-launcher-dash-btn {
-    /* Matches app-well-app baseline – no overrides needed */
-}
-
-/*
- * The icon inside the dash button.
- * We rely on the dash to set the correct icon-size at runtime, but provide
- * a sensible fallback.  The "overview-icon" wrapper class handles scaling.
- */
-.compact-launcher-dash-icon {
-    /* icon-size is set via icon_size property in JS (DOCK_ICON_SIZE constant).
-     * This rule is kept only as a CSS fallback in case the JS property is
-     * not applied; do NOT change this value without updating DOCK_ICON_SIZE. */
-    icon-size: 48px;
 }

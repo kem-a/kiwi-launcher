@@ -24,7 +24,6 @@ If this extension helps you, consider buying me a coffee:
 - **Category filters**: a strip of categories, click one to filter and again to clear
 - **Recently used apps**: top row shows the apps you used last (respects GNOME's app usage privacy setting)
 - **Keyboard navigation** — arrow keys move through the grid, `Enter` launches, `Esc` closes
-- **Hover zoom** — icons enlarge slightly on hover, matching GNOME's style
 - **Smooth animations** — scale + fade on open and close (configurable duration)
 - **Click-outside-to-close** — click anywhere on any monitor to dismiss the popup
 - **Dock integration** — button injected into every monitor's dock (Ubuntu Dock / Dash to Dock)
@@ -117,7 +116,6 @@ Open the settings window via the **Extensions** app and choose **Extension Setti
 | Horizontal / vertical spacing (px) | Gap between icon cells |
 | Show dock icon | Show or hide the launcher button in the dock |
 | Custom icon | Icon theme name or image file for the launcher button. Empty = default |
-| Dock icon size (px) | Size of the launcher button icon in the dock |
 | Hide default "Show Applications" button | Replace the stock launcher with ours |
 | Button position in dock | Left (first), Right (last) or Custom |
 | Custom position | Slot among the dock icons, counted from 1 |
