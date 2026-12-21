@@ -3,30 +3,30 @@
  *
  * Design philosophy
  * -----------------
- * – Never hardcode colours. Background and text colours come from the
- *   GNOME theme via the "popup-menu-content" class on the popup box.
- * – Use .popup-menu-content.compact-launcher for overrides so that our
- *   higher-specificity selector wins without touching any colour values.
+ * – Popup colours are defined per theme in the .light / .dark blocks; the
+ *   class is set in JS from the desktop's Dark Style setting.
  * – Everything else (icon sizes, spacing, border-radius, animations) is
  *   defined here.
  */
 
 /* ── Popup box ────────────────────────────────────────────────────────────── */
 
-/*
- * .popup-menu-content supplies the theme-aware background-color and
- * foreground color automatically (dark / light).
- * We only override geometry and decorative properties here.
- */
-.popup-menu-content.compact-launcher {
-    border-radius: 20px;
-    padding: 16px;
-    spacing: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    /* Layered shadow: tight + diffuse */
-    box-shadow:
-        0 2px 8px  rgba(0, 0, 0, 0.25),
-        0 12px 48px rgba(0, 0, 0, 0.40);
+.compact-launcher {
+    border-radius: 32px;
+    padding: 0;
+    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.40);
+}
+
+.compact-launcher.dark {
+    background-color: #202020;
+    border: 1px solid #3c3c3c;
+    color: #ffffff;
+}
+
+.compact-launcher.light {
+    background-color: #888888;
+    border: 1px solid #b4b4b4;
+    color: #000000;
 }
 
 /* ── Full-screen overlay (click-outside-to-close backdrop) ───────────────── */
@@ -35,60 +35,166 @@
     background-color: rgba(0, 0, 0, 0.45);
 }
 
-/* Search field removed — launcher now shows all apps in a scroll-only grid */
+/* ── Header: search field ─────────────────────────────────────────────────── */
 
-/* ── Scroll view ──────────────────────────────────────────────────────────── */
+.compact-launcher-header {
+    padding: 0 20px;
+    height: 55px;
+    spacing: 8px;
+}
 
-.compact-launcher-scroll {
-    /* max-height is set dynamically in JS (75% of monitor height minus padding) */
-    padding: 4px 0 2px;
+.compact-launcher-header-icon {
+    icon-size: 32px;
+}
+
+.compact-launcher-search,
+.compact-launcher-search:hover,
+.compact-launcher-search:focus {
+    background-color: transparent;
+    border: none;
+    box-shadow: none !important;
+    padding: 0;
+    font-size: 25px;
+    font-weight: normal;
+    caret-size: 2px;
+}
+
+.compact-launcher-more {
+    padding: 4px;
+    border-radius: 99px;
+}
+
+.compact-launcher-more StIcon {
+    icon-size: 18px;
+}
+
+.dark .compact-launcher-header-icon,
+.dark .compact-launcher-more,
+.dark .compact-launcher-search StLabel.hint-text {
+    color: #9b9b9b;
+}
+
+.dark .compact-launcher-search {
+    color: #ffffff;
+}
+
+.light .compact-launcher-header-icon,
+.light .compact-launcher-more,
+.light .compact-launcher-search,
+.light .compact-launcher-search StLabel.hint-text {
+    color: #111111;
+}
+
+/* ── Separators ───────────────────────────────────────────────────────────── */
+
+.compact-launcher-separator {
+    height: 1px;
+    margin: 0 20px;
+}
+
+.dark .compact-launcher-separator {
+    background-color: #434343;
+}
+
+.light .compact-launcher-separator {
+    background-color: #6f6f6f;
+}
+
+/* ── Category filter chips ────────────────────────────────────────────────── */
+
+.compact-launcher-chips {
+    padding: 10px 20px;
+    spacing: 8px;
+}
+
+.compact-launcher-chip {
+    font-size: 15px;
+    padding: 3px 8px;
+    border-radius: 9px;
+}
+
+.dark .compact-launcher-chip {
+    background-color: #313131;
+    color: #b0b0b0;
+}
+
+.dark .compact-launcher-chip:hover,
+.dark .compact-launcher-chip:focus {
+    background-color: #3d3d3d;
+}
+
+.dark .compact-launcher-chip:checked {
+    background-color: #5a5a5a;
+    color: #ffffff;
+}
+
+.light .compact-launcher-chip {
+    background-color: #999999;
+    color: #222222;
+}
+
+.light .compact-launcher-chip:hover,
+.light .compact-launcher-chip:focus {
+    background-color: #a6a6a6;
+}
+
+.light .compact-launcher-chip:checked {
+    background-color: #c4c4c4;
+    color: #000000;
 }
 
 /* ── App grid container ───────────────────────────────────────────────────── */
 
 .compact-launcher-grid {
-    padding: 6px 4px;
+    /* Keep the horizontal padding in sync with GRID_PADDING in extension.js */
+    padding: 8px 20px;
 }
 
 /* ── Individual app icon tile ────────────────────────────────────────────────
  *
  * Each tile is an AppIcon (St.Button) that holds a vertical St.BoxLayout with
- * an icon bin + label. We give every tile a fixed width so that
+ * an icon bin + label. Every tile gets the same width in JS so that
  * Clutter.GridLayout produces a perfectly uniform grid.
- *
- * 6 columns × 104 px + gutter = ~624 px content area inside a 704 px popup.
  */
 .compact-launcher-app-icon {
-    /* min-width / max-width / min-height are set via inline style in JS
-     * (CELL_WIDTH / CELL_HEIGHT constants) — do NOT redefine them here. */
-    padding: 10px 8px 8px;
+    /* width and min-height are set in JS, do NOT redefine them here. */
+    /* Keep the vertical padding in sync with TILE_PADDING in extension.js */
+    padding: 8px;
     border-radius: 12px;
     /* Background transition for hover highlight */
     transition-duration: 120ms;
     transition-timing-function: ease-out;
 }
 
-.compact-launcher-app-icon:hover,
-.compact-launcher-app-icon:focus {
-    background-color: rgba(128, 128, 128, 0.18);
+.dark .compact-launcher-app-icon:hover,
+.dark .compact-launcher-app-icon:focus,
+.dark .compact-launcher-more:hover,
+.dark .compact-launcher-more:focus {
+    background-color: rgba(255, 255, 255, 0.10);
 }
 
-.compact-launcher-app-icon:active {
-    background-color: rgba(128, 128, 128, 0.30);
+.dark .compact-launcher-app-icon:active {
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
+.light .compact-launcher-app-icon:hover,
+.light .compact-launcher-app-icon:focus,
+.light .compact-launcher-more:hover,
+.light .compact-launcher-more:focus {
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+.light .compact-launcher-app-icon:active {
+    background-color: rgba(255, 255, 255, 0.34);
 }
 
 /* ── App name label ───────────────────────────────────────────────────────── */
 
 .compact-launcher-app-label {
-    font-size: 0.82em;
+    font-size: 13px;
     text-align: center;
     padding-top: 5px;
-    /* Width is already capped by the tile (CELL_WIDTH). The label must not
-     * exceed 2 lines so no grid row becomes excessively tall; overflow is
-     * handled by Pango's ellipsize-at-end fallback set in JS. */
-    max-width: 96px;
-    max-height: 2.8em;   /* ~2 lines at 0.82em; keeps rows uniform */
-    /* colour intentionally omitted – inherits from popup-menu-content */
+    /* colour intentionally omitted – inherits from .compact-launcher */
 }
 
 

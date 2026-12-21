@@ -1,8 +1,8 @@
 /**
  * Compact Launcher – GNOME Shell Extension
  *
- * Opens a floating popup showing all installed applications in a scrollable
- * icon grid. No search bar — just scroll and click to launch.
+ * Opens a floating popup with a search bar, category filters, recently used
+ * apps and a scrollable icon grid of all installed applications.
  *
  * Compatible with GNOME Shell 47+, Wayland, dark/light themes.
  * Settings are managed via GSettings (see prefs.js and the schemas/ folder).
@@ -20,6 +20,7 @@ import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import {ensureActorVisibleInScrollView} from 'resource:///org/gnome/shell/misc/animationUtils.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 // ── Default values (used only when GSettings is unavailable) ─────────────────
@@ -29,7 +30,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 //   animation-time         = 180   ms
 //   icon-size              = 64    px
 //   cell-width             = 104   px
-//   cell-height            = 112   px
+//   cell-height            = 104   px
 //   dock-icon-size         = 48    px
 //   col-spacing            = 0     px
 //   row-spacing            = 0     px
@@ -42,6 +43,19 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 //   max-cols               = 0     (0 = automatic)
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+const DEFAULT_DOCK_ICON = 'view-app-grid-symbolic';
+
+/** Icon for the dock button: absolute file path, theme icon name, or default. */
+function _dockGicon(value) {
+    if (value.startsWith('/')) {
+        // St.Icon shows nothing for a missing file, so check it here.
+        if (GLib.file_test(value, GLib.FileTest.IS_REGULAR))
+            return Gio.FileIcon.new(Gio.File.new_for_path(value));
+        value = '';
+    }
+    return Gio.ThemedIcon.new(value || DEFAULT_DOCK_ICON);
+}
 
 /**
  * Returns true if `name` matches the glob `pattern` (case-insensitive).
@@ -62,6 +76,38 @@ function _matchesGlob(name, pattern) {
     }
 }
 
+/** Lowercases and strips diacritics, so "sk" matches "Šķ". */
+function _fold(text) {
+    return text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+// ── Categories ────────────────────────────────────────────────────────────────
+
+const MAX_RECENT_APPS = 20;
+const GRID_PADDING = 20;   // px, horizontal padding of .compact-launcher-grid
+const TILE_PADDING = 8;    // px, vertical padding of .compact-launcher-app-icon
+
+// Filter label → freedesktop.org categories. An app may match several filters.
+const CATEGORIES = [
+    ['Utilities', ['Utility', 'System', 'Settings']],
+    ['Productivity & Finance', ['Office', 'Finance', 'WordProcessor', 'Spreadsheet', 'Presentation']],
+    ['Developer Tools', ['Development']],
+    ['Social', ['InstantMessaging', 'Chat', 'IRCClient', 'Email', 'VideoConference']],
+    ['Information & Reading', ['WebBrowser', 'News', 'Documentation', 'Dictionary', 'Education', 'Science', 'Maps']],
+    ['Entertainment', ['AudioVideo', 'Audio', 'Video']],
+    ['Creativity', ['Graphics', 'AudioVideoEditing']],
+    ['Games', ['Game']],
+];
+const OTHER_CATEGORY = 'Other';
+
+function _getFilterLabels(appInfo) {
+    const own = (appInfo.get_categories() ?? '').split(';');
+    const labels = CATEGORIES
+        .filter(([, names]) => names.some(n => own.includes(n)))
+        .map(([label]) => label);
+    return labels.length > 0 ? labels : [OTHER_CATEGORY];
+}
+
 // ── AppIcon ───────────────────────────────────────────────────────────────────
 
 /**
@@ -72,18 +118,16 @@ class CompactLauncherAppIcon extends St.Button {
 
     // appInfo   : Gio.AppInfo (GDesktopAppInfo)
     // iconSize  : px – image size from GSettings 'icon-size'
-    // cellWidth : px – tile width  from GSettings 'cell-width'
     // cellHeight: px – tile height from GSettings 'cell-height'
-    _init(appInfo, iconSize, cellWidth, cellHeight) {
+    _init(appInfo, iconSize, cellHeight) {
         super._init({
             style_class: 'compact-launcher-app-icon',
             can_focus: true,
             reactive: true,
             track_hover: true,
             pivot_point: new Graphene.Point({x: 0.5, y: 0.5}),
-            // Tile dimensions come from GSettings so changing them in the
-            // preferences window is reflected immediately on next open().
-            style: `min-width: ${cellWidth}px; max-width: ${cellWidth}px; min-height: ${cellHeight}px;`,
+            // Width is set in _fillGrid() so the columns span the popup.
+            style: `min-height: ${cellHeight - 2 * TILE_PADDING}px;`,
         });
 
         this.appInfo = appInfo;
@@ -111,9 +155,6 @@ class CompactLauncherAppIcon extends St.Button {
             style_class: 'compact-launcher-app-label',
             x_align: Clutter.ActorAlign.CENTER,
         });
-        // Wrap at word boundaries; ellipsize only if a single word is still too long.
-        label.clutter_text.set_line_wrap(true);
-        label.clutter_text.set_line_wrap_mode(Pango.WrapMode.WORD);
         label.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
         box.add_child(label);
 
@@ -132,29 +173,25 @@ class CompactLauncherAppIcon extends St.Button {
 // ── CompactLauncherPopup ──────────────────────────────────────────────────────
 
 /**
- * The main popup: a scrollable grid of all installed apps.
- *
- * Design deliberately has no search bar — the user scrolls the alphabetically
- * sorted grid and clicks the desired icon to launch it.
- *
- * Architecture hooks for future additions
- * ────────────────────────────────────────
- * - Search         : add an St.Entry above _scrollView in _buildUI()
- * - Favourite row  : insert a horizontal strip above _scrollView
- * - App folders    : replace AppIcon with a FolderIcon subclass
- * - Categories     : add a sidebar filter beside the grid
- * - Drag-and-drop  : connect 'drag-begin'/'drag-end' on AppIcon
+ * The main popup: search bar, category filters, recently used apps and a
+ * scrollable, alphabetically sorted grid of all installed apps.
  */
 class CompactLauncherPopup {
 
-    constructor(settings) {
+    constructor(settings, openPreferences) {
         this._settings          = settings;
+        this._openPreferences   = openPreferences;
+        this._privacySettings   = new Gio.Settings({schema_id: 'org.gnome.desktop.privacy'});
         this._isOpen            = false;
         this._appIcons          = [];
-        this._focusIndex        = -1;
+        this._recentIcons       = [];
+        this._rows              = [];     // visible icons, row by row (keyboard navigation)
+        this._category          = null;   // selected filter label, null = all
         this._appsLoaded        = false;
         this._openTimeoutId     = null;
+        this._focusIdleId       = null;
         this._currentAppsPerRow = 6;   // default; recalculated on open()
+        this._tileWidth         = 0;   // recalculated on open()
 
         this._buildUI();
 
@@ -163,16 +200,35 @@ class CompactLauncherPopup {
         appSystem.connectObject('installed-changed', () => {
             this._appsLoaded = false;
             this._loadApps();
+            if (this._isOpen) this._refresh();
         }, this);
+
+        Shell.WindowTracker.get_default().connectObject('notify::focus-app',
+            tracker => this._recordRecentApp(tracker.focus_app), this);
+
+        // The overview takes the keyboard focus, so close when it shows. After
+        // hiding it restores the previous focus, which may be the closed popup.
+        Main.overview.connectObject(
+            'showing', () => this.close(),
+            'hidden', () => {
+                if (this._focusIdleId) return;
+                this._focusIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                    this._focusIdleId = null;
+                    if (this._isOpen) this._entry.grab_key_focus();
+                    else              this._releaseFocus();
+                    return GLib.SOURCE_REMOVE;
+                });
+            }, this);
 
         // React to settings changes: update spacing immediately and force
         // a full icon rebuild on next open() for size-related changes.
         this._settings.connectObject('changed', (_s, key) => {
             if (key === 'col-spacing')
-                this._gridBox.layout_manager.column_spacing = this._settings.get_int('col-spacing');
+                this._recentBox.layout_manager.column_spacing =
+                    this._gridBox.layout_manager.column_spacing = this._settings.get_int('col-spacing');
             else if (key === 'row-spacing')
                 this._gridBox.layout_manager.row_spacing = this._settings.get_int('row-spacing');
-            else
+            else if (key !== 'recent-apps')
                 this._appsLoaded = false;  // force rebuild on next open()
         }, this);
 
@@ -196,29 +252,58 @@ class CompactLauncherPopup {
         }, this);
 
         // ── Popup box ─────────────────────────────────────────────────────────
-        // popup-menu-content provides a theme-aware background automatically.
         this._popup = new St.BoxLayout({
-            style_class: 'popup-menu-content compact-launcher',
+            style_class: 'compact-launcher',
             reactive: true,
             track_hover: true,
             pivot_point: new Graphene.Point({x: 0.5, y: 0.5}),
-            // width set dynamically in open() based on monitor size
+            // size set dynamically in open() based on monitor size
         });
         this._popup.layout_manager.orientation = Clutter.Orientation.VERTICAL;
-        // Prevent clicks inside the popup from propagating to the overlay
-        this._popup.connectObject('button-press-event', () => Clutter.EVENT_STOP, this);
+        // Handled here rather than on the stage, where the overview grabs Escape first
+        this._popup.connectObject('key-press-event', this._onKeyPress.bind(this), this);
+
+        this._buildHeader();
+        this._popup.add_child(this._makeSeparator());
+        this._buildCategoryStrip();
 
         // ── Scroll view ───────────────────────────────────────────────────────
+        // EXTERNAL keeps the content scrollable without showing a scrollbar.
         this._scrollView = new St.ScrollView({
             style_class: 'compact-launcher-scroll',
             enable_mouse_scrolling: true,
             hscrollbar_policy: St.PolicyType.NEVER,
-            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            vscrollbar_policy: St.PolicyType.EXTERNAL,
+            x_expand: true,
+            y_expand: true,
         });
         this._popup.add_child(this._scrollView);
 
-        // ── Grid ──────────────────────────────────────────────────────────────
-        this._gridBox = new St.Widget({
+        // ── Recently used row + grid ──────────────────────────────────────────
+        this._recentBox = this._makeGrid();
+        this._recentSeparator = this._makeSeparator();
+        this._gridBox = this._makeGrid();
+
+        // St.ScrollView requires a StScrollable direct child; St.BoxLayout qualifies.
+        this._gridViewport = new St.BoxLayout({
+            x_expand: true,
+        });
+        this._gridViewport.layout_manager.orientation = Clutter.Orientation.VERTICAL;
+        this._gridViewport.add_child(this._recentBox);
+        this._gridViewport.add_child(this._recentSeparator);
+        this._gridViewport.add_child(this._gridBox);
+        this._scrollView.set_child(this._gridViewport);
+    }
+
+    _makeSeparator() {
+        return new St.Widget({
+            style_class: 'compact-launcher-separator',
+            x_expand: true,
+        });
+    }
+
+    _makeGrid() {
+        return new St.Widget({
             style_class: 'compact-launcher-grid',
             layout_manager: new Clutter.GridLayout({
                 orientation: Clutter.Orientation.HORIZONTAL,
@@ -227,30 +312,98 @@ class CompactLauncherPopup {
             }),
             x_expand: true,
         });
+    }
 
-        // St.ScrollView requires a StScrollable direct child; St.BoxLayout qualifies.
-        this._gridViewport = new St.BoxLayout({
+    _buildHeader() {
+        const header = new St.BoxLayout({
+            style_class: 'compact-launcher-header',
             x_expand: true,
         });
-        this._gridViewport.layout_manager.orientation = Clutter.Orientation.VERTICAL;
-        this._gridViewport.add_child(this._gridBox);
-        this._scrollView.set_child(this._gridViewport);
+        header.add_child(new St.Icon({
+            icon_name: 'view-app-grid-symbolic',
+            style_class: 'compact-launcher-header-icon',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+
+        this._entry = new St.Entry({
+            style_class: 'compact-launcher-search',
+            hint_text: 'Applications',
+            can_focus: true,
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._entry.clutter_text.connectObject(
+            'text-changed', () => this._refresh(),
+            'activate', () => this._launchFirstMatch(),
+            this);
+        header.add_child(this._entry);
+
+        const moreButton = new St.Button({
+            style_class: 'compact-launcher-more',
+            icon_name: 'view-more-horizontal-symbolic',
+            accessible_name: 'Settings',
+            can_focus: true,
+            track_hover: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        moreButton.connect('clicked', () => {
+            this.close();
+            this._openPreferences();
+        });
+        header.add_child(moreButton);
+        this._popup.add_child(header);
+    }
+
+    _buildCategoryStrip() {
+        this._chipScroll = new St.ScrollView({
+            style_class: 'compact-launcher-chip-scroll',
+            enable_mouse_scrolling: false,
+            hscrollbar_policy: St.PolicyType.EXTERNAL,
+            vscrollbar_policy: St.PolicyType.NEVER,
+            reactive: true,
+            x_expand: true,
+        });
+        // Map the vertical wheel to horizontal scrolling.
+        this._chipScroll.connect('scroll-event', (_a, event) => {
+            const adjustment = this._chipScroll.hadjustment;
+            let delta = 0;
+            switch (event.get_scroll_direction()) {
+            case Clutter.ScrollDirection.SMOOTH: {
+                const [dx, dy] = event.get_scroll_delta();
+                delta = dx + dy;
+                break;
+            }
+            case Clutter.ScrollDirection.UP:
+            case Clutter.ScrollDirection.LEFT:
+                delta = -1;
+                break;
+            default:
+                delta = 1;
+            }
+            adjustment.value += delta * 60;
+            return Clutter.EVENT_STOP;
+        });
+
+        this._chipBox = new St.BoxLayout({style_class: 'compact-launcher-chips'});
+        // Padding inside a viewport scrolls along, so chips reach the popup edges
+        const chipViewport = new St.BoxLayout();
+        chipViewport.add_child(this._chipBox);
+        this._chipScroll.set_child(chipViewport);
+        this._popup.add_child(this._chipScroll);
     }
 
     // ── App loading ───────────────────────────────────────────────────────────
 
-    _disconnectIconSignals() {
+    _destroyAppIcons() {
         for (const icon of this._appIcons) {
             icon.disconnectObject(this);
+            icon.destroy();
         }
         this._appIcons = [];
     }
 
     _loadApps() {
-        this._disconnectIconSignals();
-        this._gridBox.remove_all_children();
-        this._appIcons  = [];
-        this._focusIndex = -1;
+        this._destroyAppIcons();
 
         try {
             // Gio.AppInfo.get_all() returns GDesktopAppInfo objects directly —
@@ -281,28 +434,82 @@ class CompactLauncherPopup {
             console.debug(`[CompactLauncher] after filter: ${apps.length} apps`);
             this._appsLoaded = true;
 
-            const cols       = this._currentAppsPerRow;
-            const iconSize   = this._settings.get_int('icon-size');
-            const cellWidth  = this._settings.get_int('cell-width');
-            const cellHeight = this._settings.get_int('cell-height');
-            apps.forEach((info, i) => {
-                const icon = new AppIcon(info, iconSize, cellWidth, cellHeight);
-                // button-press-event fires instantly and reliably; 'clicked'
-                // (which needs press+release) can be blocked by parent containers.
-                icon.connectObject('button-press-event', (_a, ev) => {
-                    if (ev.get_button() === 1) {
-                        this._launchApp(info);
-                        return Clutter.EVENT_STOP;
-                    }
-                    return Clutter.EVENT_PROPAGATE;
-                }, this);
-                icon.connectObject('key-focus-in', () => { this._focusIndex = i; }, this);
-                this._gridBox.layout_manager.attach(icon, i % cols, Math.floor(i / cols), 1, 1);
-                this._appIcons.push(icon);
-            });
+            this._appIcons = apps.map(info => this._createIcon(info));
+            this._loadCategories();
         } catch (e) {
             console.error(`[CompactLauncher] _loadApps error: ${e}`);
         }
+    }
+
+    _createIcon(info) {
+        const icon = new AppIcon(info,
+            this._settings.get_int('icon-size'),
+            this._settings.get_int('cell-height'));
+        icon.searchName = _fold(info.get_name() ?? '');
+        icon.filterLabels = _getFilterLabels(info);
+        // Also emitted for Enter and Space on the focused icon
+        icon.connectObject('clicked', () => this._launchApp(info), this);
+        return icon;
+    }
+
+    // One chip per category that has at least one app
+    _loadCategories() {
+        this._chipBox.destroy_all_children();
+        const used = new Set(this._appIcons.flatMap(icon => icon.filterLabels));
+        if (!used.has(this._category))
+            this._category = null;
+
+        for (const label of [...CATEGORIES.map(([l]) => l), OTHER_CATEGORY]) {
+            if (!used.has(label)) continue;
+            const chipLabel = new St.Label({text: label});
+            // Overflow the strip instead of shrinking the labels
+            chipLabel.clutter_text.set_ellipsize(Pango.EllipsizeMode.NONE);
+            const chip = new St.Button({
+                style_class: 'compact-launcher-chip',
+                child: chipLabel,
+                label_actor: chipLabel,
+                can_focus: true,
+                track_hover: true,
+            });
+            chip.connect('clicked', () =>
+                this._setCategory(this._category === label ? null : label));
+            this._chipBox.add_child(chip);
+        }
+        this._setCategory(this._category);
+    }
+
+    _setCategory(category) {
+        this._category = category;
+        for (const chip of this._chipBox.get_children()) {
+            if (chip.child.text === category) chip.add_style_pseudo_class('checked');
+            else                         chip.remove_style_pseudo_class('checked');
+        }
+        this._refresh();
+    }
+
+    // ── Recently used apps ────────────────────────────────────────────────────
+
+    _recordRecentApp(app) {
+        if (!app || app.is_window_backed() ||
+            !this._privacySettings.get_boolean('remember-app-usage'))
+            return;
+
+        const id = app.get_id();
+        const ids = this._settings.get_strv('recent-apps');
+        if (ids[0] !== id) {
+            this._settings.set_strv('recent-apps',
+                [id, ...ids.filter(i => i !== id)].slice(0, MAX_RECENT_APPS));
+        }
+    }
+
+    _loadRecentApps() {
+        // Not all of them are children of _recentBox while a filter is active
+        this._recentIcons.forEach(icon => icon.destroy());
+        const byId = new Map(this._appIcons.map(icon => [icon.appInfo.get_id(), icon.appInfo]));
+        this._recentIcons = this._settings.get_strv('recent-apps')
+            .filter(id => byId.has(id))
+            .slice(0, this._currentAppsPerRow)
+            .map(id => this._createIcon(byId.get(id)));
     }
 
     _launchApp(appInfo) {
@@ -317,35 +524,83 @@ class CompactLauncherPopup {
             Main.overview.hide();
     }
 
-    // Re-lay out the app grid whenever the column count changes
-    _relayoutApps(appsPerRow) {
-        if (appsPerRow === this._currentAppsPerRow && this._appIcons.length > 0)
-            return;
-        this._currentAppsPerRow = appsPerRow;
-        // Remove all children and re-attach with new column count
-        this._gridBox.remove_all_children();
-        this._appIcons.forEach((icon, i) => {
-            this._gridBox.layout_manager.attach(icon, i % appsPerRow, Math.floor(i / appsPerRow), 1, 1);
+    // Shows the apps matching the search text and the selected category
+    _refresh() {
+        const query = _fold(this._entry.get_text().trim());
+        const filtered = query !== '' || this._category !== null;
+
+        const icons = this._appIcons.filter(icon =>
+            icon.searchName.includes(query) &&
+            (this._category === null || icon.filterLabels.includes(this._category)));
+        // Names starting with the query come first; the sort is stable.
+        if (query) {
+            icons.sort((a, b) =>
+                b.searchName.startsWith(query) - a.searchName.startsWith(query));
+        }
+
+        const showRecent = !filtered && this._recentIcons.length > 0;
+        this._recentBox.visible = showRecent;
+        this._recentSeparator.visible = showRecent;
+
+        this._rows = [
+            ...this._fillGrid(this._recentBox, showRecent ? this._recentIcons : []),
+            ...this._fillGrid(this._gridBox, icons),
+        ];
+        this._scrollView.vadjustment.value = 0;
+    }
+
+    // Attaches the icons to the grid and returns them split into rows
+    _fillGrid(grid, icons) {
+        const cols = this._currentAppsPerRow;
+        const rows = [];
+        grid.remove_all_children();
+        icons.forEach((icon, i) => {
+            const row = Math.floor(i / cols);
+            icon.set_width(this._tileWidth);
+            grid.layout_manager.attach(icon, i % cols, row, 1, 1);
+            (rows[row] ??= []).push(icon);
         });
+        return rows;
+    }
+
+    _launchFirstMatch() {
+        const filtered = this._entry.get_text().trim() !== '' || this._category !== null;
+        if (filtered && this._rows.length > 0)
+            this._launchApp(this._rows[0][0].appInfo);
     }
 
     // ── Keyboard navigation ───────────────────────────────────────────────────
 
-    _moveFocus(delta) {
-        const count = this._appIcons.length;
-        if (count === 0) return;
+    _focusIcon(icon) {
+        icon.grab_key_focus();
+        ensureActorVisibleInScrollView(this._scrollView, icon);
+    }
 
-        const next = this._focusIndex < 0
-            ? (delta >= 0 ? 0 : count - 1)
-            : Math.max(0, Math.min(count - 1, this._focusIndex + delta));
+    _moveFocus(symbol) {
+        const focus = global.stage.key_focus;
+        const row = this._rows.findIndex(r => r.includes(focus));
 
-        if (next !== this._focusIndex || this._focusIndex < 0) {
-            this._focusIndex = next;
-            this._appIcons[next].grab_key_focus();
+        // Not on an icon yet: only Down enters the grid
+        if (row < 0) {
+            if (symbol === Clutter.KEY_Down && this._rows.length > 0)
+                this._focusIcon(this._rows[0][0]);
+            return;
+        }
+
+        if (symbol === Clutter.KEY_Left || symbol === Clutter.KEY_Right) {
+            const icons = this._rows.flat();
+            const next = icons[icons.indexOf(focus) + (symbol === Clutter.KEY_Right ? 1 : -1)];
+            if (next) this._focusIcon(next);
+        } else if (symbol === Clutter.KEY_Up && row === 0) {
+            this._entry.grab_key_focus();
+        } else {
+            const target = this._rows[row + (symbol === Clutter.KEY_Down ? 1 : -1)];
+            const col = this._rows[row].indexOf(focus);
+            if (target) this._focusIcon(target[Math.min(col, target.length - 1)]);
         }
     }
 
-    _onKeyPress(_stage, event) {
+    _onKeyPress(_popup, event) {
         const sym = event.get_key_symbol();
 
         switch (sym) {
@@ -353,30 +608,30 @@ class CompactLauncherPopup {
             this.close();
             return Clutter.EVENT_STOP;
 
-        case Clutter.KEY_Return:
-        case Clutter.KEY_KP_Enter: {
-            const idx = this._focusIndex >= 0 ? this._focusIndex : 0;
-            if (this._appIcons[idx])
-                this._launchApp(this._appIcons[idx].appInfo);
-            return Clutter.EVENT_STOP;
-        }
-
         case Clutter.KEY_Right:
-            this._moveFocus(1);
-            return Clutter.EVENT_STOP;
         case Clutter.KEY_Left:
-            this._moveFocus(-1);
-            return Clutter.EVENT_STOP;
         case Clutter.KEY_Down:
-            this._moveFocus(this._currentAppsPerRow);
-            return Clutter.EVENT_STOP;
         case Clutter.KEY_Up:
-            this._moveFocus(-this._currentAppsPerRow);
+            this._moveFocus(sym);
             return Clutter.EVENT_STOP;
 
         default:
-            return Clutter.EVENT_PROPAGATE;
+            return this._typeIntoSearch(event);
         }
+    }
+
+    // Typing while an icon is focused continues in the search field
+    _typeIntoSearch(event) {
+        const modifiers = Clutter.ModifierType.CONTROL_MASK |
+            Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.SUPER_MASK;
+        const char = event.get_key_unicode();
+        if (this._entry.contains(global.stage.key_focus) ||
+            (event.get_state() & modifiers) || !/^[\p{L}\p{N}\p{P}\p{S}]$/u.test(char))
+            return Clutter.EVENT_PROPAGATE;
+
+        this._entry.grab_key_focus();
+        this._entry.clutter_text.insert_unichar(char);
+        return Clutter.EVENT_STOP;
     }
 
     // ── Open / Close ──────────────────────────────────────────────────────────
@@ -388,8 +643,11 @@ class CompactLauncherPopup {
         if (!this._appsLoaded || this._appIcons.length === 0)
             this._loadApps();
 
-        this._isOpen    = true;
-        this._focusIndex = -1;
+        this._isOpen = true;
+
+        // The overview search captures all typing while the overview is shown
+        if (Main.overview.visible)
+            Main.overview.hide();
 
         // Stop any in-flight close animation so its onComplete does not remove
         // the popup from the stage after we just re-added it.
@@ -421,24 +679,34 @@ class CompactLauncherPopup {
 
         // Maximum height before hitting the bottom safety gap.
         const availableH = Math.floor(monitor.height * (1 - TOP_FRAC - BOTTOM_FRAC));
-        // scrollMaxH: whichever is smaller — the configured pixel height or the
+        // popupMaxH: whichever is smaller — the configured pixel height or the
         // available space between the top position and the bottom margin.
-        const scrollMaxH = Math.min(popupH - MARGIN_PX, availableH);
+        const popupMaxH = Math.min(popupH - MARGIN_PX, availableH);
 
         // Column count uses the grid area (popup minus inset) so icons never
-        // overflow the popup border or overlap the scrollbar.
+        // overflow the popup border.
         // The result is always reduced by 1 extra column as a safety buffer.
         // When MAX_COLS = 0 the upper cap is skipped (fully automatic).
         const gridW      = popupW - MARGIN_PX;
         const rawCols    = Math.max(MIN_COLS, Math.floor(gridW / CELL_WIDTH) - 1);
         const appsPerRow = MAX_COLS > 0 ? Math.min(MAX_COLS, rawCols) : rawCols;
 
-        console.debug(`[CompactLauncher] open() monitor=${monitor.index} popupW=${popupW} gridW=${gridW} appsPerRow=${appsPerRow} scrollMaxH=${scrollMaxH}`);
+        console.debug(`[CompactLauncher] open() monitor=${monitor.index} popupW=${popupW} gridW=${gridW} appsPerRow=${appsPerRow} popupMaxH=${popupMaxH}`);
 
         try {
-            this._popup.set_width(popupW);
-            this._scrollView.set_style(`max-height: ${scrollMaxH - 32}px;`);
-            this._relayoutApps(appsPerRow);
+            const isDark = St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_DARK;
+            this._popup.style_class = `compact-launcher ${isDark ? 'dark' : 'light'}`;
+            this._popup.set_size(popupW, popupMaxH);
+
+            const colSpacing = this._settings.get_int('col-spacing');
+            this._currentAppsPerRow = appsPerRow;
+            this._tileWidth = Math.floor(
+                (popupW - 2 * GRID_PADDING - (appsPerRow - 1) * colSpacing) / appsPerRow);
+
+            this._loadRecentApps();
+            this._entry.set_text('');
+            this._setCategory(null);
+            this._chipScroll.hadjustment.value = 0;
         } catch (e) {
             console.error(`[CompactLauncher] open() layout error: ${e}`);
         }
@@ -460,14 +728,12 @@ class CompactLauncherPopup {
 
         // Horizontal: centred on the monitor.
         // Vertical: anchor the popup BOTTOM at the BOTTOM_FRAC line (near the dock).
-        //   scrollMaxH ≈ total popup height because the scrollView is set to
-        //   (scrollMaxH − 32) and the popup CSS padding is 16 px top + 16 px bottom.
         // TOP_FRAC acts as a minimum top gap: if the popup would extend above it
         //   (e.g. it is taller than the available space), clamp it downward.
         const bottomEdgeY = monitor.y + Math.floor(monitor.height * (1 - BOTTOM_FRAC));
         const popupTopY   = Math.max(
             monitor.y + Math.floor(monitor.height * TOP_FRAC),
-            bottomEdgeY - scrollMaxH
+            bottomEdgeY - popupMaxH
         );
         this._popup.set_position(
             monitor.x + Math.floor((monitor.width - popupW) / 2),
@@ -504,16 +770,7 @@ class CompactLauncherPopup {
             return GLib.SOURCE_REMOVE;
         });
 
-        global.stage.connectObject('key-press-event', this._onKeyPress.bind(this), this);
-
-        // Give focus to the first icon after layout
-        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-            if (this._appIcons.length > 0) {
-                this._focusIndex = 0;
-                this._appIcons[0].grab_key_focus();
-            }
-            return GLib.SOURCE_REMOVE;
-        });
+        this._entry.grab_key_focus();
     }
 
     close() {
@@ -525,10 +782,13 @@ class CompactLauncherPopup {
             this._openTimeoutId = null;
         }
 
+        if (this._focusIdleId) {
+            GLib.source_remove(this._focusIdleId);
+            this._focusIdleId = null;
+        }
+
         // Disable overlay so it cannot fire a second close during the animation
         this._overlay.set_reactive(false);
-
-        global.stage.disconnectObject(this);
 
         // ── Animate out ───────────────────────────────────────────────────────
         const animTime = this._settings.get_int('animation-time');
@@ -552,6 +812,13 @@ class CompactLauncherPopup {
         });
     }
 
+    // The stage must not keep focus on an actor that is closed or destroyed
+    _releaseFocus() {
+        const focus = global.stage.key_focus;
+        if (focus && this._popup.contains(focus))
+            global.stage.set_key_focus(null);
+    }
+
     toggle() {
         console.debug(`[CompactLauncher] toggle() isOpen=${this._isOpen}`);
         if (this._isOpen) this.close();
@@ -563,16 +830,23 @@ class CompactLauncherPopup {
             GLib.source_remove(this._openTimeoutId);
             this._openTimeoutId = null;
         }
+        if (this._focusIdleId) {
+            GLib.source_remove(this._focusIdleId);
+            this._focusIdleId = null;
+        }
         this._settings.disconnectObject(this);
         Shell.AppSystem.get_default().disconnectObject(this);
-        global.stage.disconnectObject(this);
+        Shell.WindowTracker.get_default().disconnectObject(this);
+        Main.overview.disconnectObject(this);
+        this._privacySettings = null;
 
         // Disconnect icon signals before the grid is torn down
-        this._disconnectIconSignals();
+        this._destroyAppIcons();
 
         // Disconnect signals on top-level widgets before destroying them
         this._overlay.disconnectObject(this);
         this._popup.disconnectObject(this);
+        this._releaseFocus();
 
         this._popup.remove_all_transitions();
         this._overlay.remove_all_transitions();
@@ -582,12 +856,22 @@ class CompactLauncherPopup {
         // Destroy widget tree innermost-first to avoid double-destroy
         this._gridBox.destroy();
         this._gridBox = null;
+        this._recentIcons.forEach(icon => icon.destroy());
+        this._recentIcons = [];
+        this._recentBox.destroy();
+        this._recentBox = null;
+        this._rows = [];
         this._gridViewport.destroy();
         this._gridViewport = null;
         this._scrollView.destroy();
         this._scrollView = null;
+        this._entry.clutter_text.disconnectObject(this);
         this._popup.destroy();
         this._popup = null;
+        this._entry = null;
+        this._chipScroll = null;
+        this._chipBox = null;
+        this._recentSeparator = null;
         this._overlay.destroy();
         this._overlay = null;
     }
@@ -665,7 +949,6 @@ class DashLauncherButton {
             can_focus: true,
             reactive: true,
             track_hover: true,
-            pivot_point: new Graphene.Point({x: 0.5, y: 0.5}),
         });
 
         const iconWidget = new St.Widget({
@@ -675,7 +958,8 @@ class DashLauncherButton {
             y_expand: true,
         });
         iconWidget.add_child(new St.Icon({
-            icon_name: 'view-app-grid-symbolic',
+            gicon: _dockGicon(this._settings.get_string('dock-icon')),
+            fallback_icon_name: DEFAULT_DOCK_ICON,
             style_class: 'compact-launcher-dash-icon',
             // The dock normally overrides this at runtime via its own theming;
             // dock-icon-size from GSettings is the authoritative fallback.
@@ -695,12 +979,6 @@ class DashLauncherButton {
         }, this);
 
         btn.connectObject('notify::hover', () => {
-            btn.ease({
-                scale_x: btn.hover ? 1.1 : 1.0,
-                scale_y: btn.hover ? 1.1 : 1.0,
-                duration: 100,
-                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-            });
             if (btn.hover) this._showTooltip(btn);
             else           this._hideTooltip();
         }, this);
@@ -797,9 +1075,7 @@ class DashLauncherButton {
                     const btn = this._makeButton();
                     if (!this._contextMenu) this._setupContextMenu(btn);
                     try {
-                        const atEnd = this._settings.get_string('dock-position') === 'right';
-                        const idx   = atEnd ? -1 : 0;
-                        box.insert_child_at_index(btn, idx);
+                        this._attachButton(box, dash, btn);
                         this._containers.push(btn);
                         this._dashes.push(dash);
                         this._addedBoxes.add(box);
@@ -822,6 +1098,60 @@ class DashLauncherButton {
                 }
             })
             .catch(e => console.error(`[CompactLauncher] _insertIntoNewDocks error: ${e}`));
+    }
+
+    /**
+     * Adds btn to the dock and keeps it in its slot. The dock computes child
+     * indexes from its apps only, so btn is moved last while the dock works.
+     */
+    _attachButton(box, dash, btn) {
+        const proto = Clutter.Actor.prototype;
+        const moveLast = () => box.set_child_above_sibling(btn, null);
+
+        box.add_child(btn);
+        this._placeButton(btn);
+
+        for (const method of ['insert_child_at_index', 'set_child_at_index']) {
+            box[method] = (child, index) => {
+                moveLast();
+                proto[method].call(box, child, index);
+                this._placeButton(btn);
+            };
+        }
+        box.connectObject('child-removed', (_box, child) => {
+            if (child !== btn) this._placeButton(btn);
+        }, btn);
+
+        const acceptDrop = dash.acceptDrop;
+        dash.acceptDrop = (...args) => {
+            moveLast();
+            const accepted = acceptDrop.apply(dash, args);
+            this._placeButton(btn);
+            return accepted;
+        };
+    }
+
+    _placeButton(btn) {
+        const box  = btn.get_parent();
+        const apps = box.get_children().filter(c => c.child?._delegate?.app && !c.animatingOut);
+
+        const position = this._settings.get_string('dock-position');
+        let appsBefore = 0;
+        if (position === 'right')
+            appsBefore = Infinity;
+        else if (position === 'custom')
+            appsBefore = this._settings.get_int('dock-slot') - 1;
+
+        // set_child_at_index(btn, -1) does nothing when btn is the first child
+        if (appsBefore === 0)
+            box.set_child_below_sibling(btn, null);
+        else
+            box.set_child_above_sibling(btn, apps[appsBefore - 1] ?? null);
+    }
+
+    placeButtons() {
+        for (const btn of this._containers)
+            this._placeButton(btn);
     }
 
     async _findDockEntries() {
@@ -892,6 +1222,14 @@ class DashLauncherButton {
     destroy() {
         this._destroyed = true;
         this._clearRetryTimers();
+
+        // Drop the overrides from _attachButton()
+        for (const box of this._addedBoxes) {
+            delete box.insert_child_at_index;
+            delete box.set_child_at_index;
+        }
+        for (const dash of this._dashes)
+            delete dash.acceptDrop;
         this._addedBoxes.clear();
 
         // Restore the stock "Show Applications" button on every dock
@@ -939,9 +1277,14 @@ export default class CompactLauncherExtension extends Extension {
         const settings = this.getSettings();
         this._settings = settings;
 
-        this._launcher = new CompactLauncherPopup(settings);
+        this._launcher = new CompactLauncherPopup(settings, () => this.openPreferences());
         this._syncDashButton();
-        settings.connectObject('changed::show-dock-icon', () => this._syncDashButton(), this);
+        settings.connectObject(
+            'changed::show-dock-icon', () => this._syncDashButton(),
+            'changed::dock-icon', () => this._syncDashButton(),
+            'changed::dock-position', () => this._dashButton?.placeButtons(),
+            'changed::dock-slot', () => this._dashButton?.placeButtons(),
+            this);
 
         // Global keyboard shortcut (empty by default; set via preferences).
         Main.wm.addKeybinding(

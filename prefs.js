@@ -55,7 +55,7 @@ export default class CompactLauncherPreferences extends ExtensionPreferences {
         ));
         tileGroup.add(_makeSpinRow(
             _('Tile width (px)'),
-            _('Fixed width of each cell. Should be larger than the icon size.'),
+            _('Used to fit the number of columns. Tiles then stretch to fill the popup.'),
             settings, 'cell-width', 48, 256, 8
         ));
         tileGroup.add(_makeSpinRow(
@@ -96,6 +96,10 @@ export default class CompactLauncherPreferences extends ExtensionPreferences {
         settings.bind('show-dock-icon', dockRow, 'enable-expansion', 0 /* GET | SET */);
         dockGroup.add(dockRow);
 
+        dockRow.add_row(_makeIconRow(
+            _('Custom icon: name or file path (empty = default)'),
+            settings, 'dock-icon'
+        ));
         dockRow.add_row(_makeSpinRow(
             _('Dock icon size (px)'),
             _('Fallback size. The dock may override this value at runtime.'),
@@ -103,13 +107,24 @@ export default class CompactLauncherPreferences extends ExtensionPreferences {
         ));
         dockRow.add_row(_makeComboRow(
             _('Button position in dock'),
-            _('Where the launcher button appears in the dock. Takes effect after a logout/login.'),
+            _('Where the launcher button appears in the dock.'),
             settings, 'dock-position',
             [
                 {value: 'left',  label: _('Left (first)')},
                 {value: 'right', label: _('Right (last)')},
+                {value: 'custom', label: _('Custom')},
             ]
         ));
+        const slotRow = _makeSpinRow(
+            _('Custom position'),
+            _('Counted from the first dock icon: 1 is first, 3 is after two apps.'),
+            settings, 'dock-slot', 1, 100, 1
+        );
+        const syncSlotRow = () =>
+            slotRow.set_sensitive(settings.get_string('dock-position') === 'custom');
+        syncSlotRow();
+        settings.connect('changed::dock-position', syncSlotRow);
+        dockRow.add_row(slotRow);
         dockGroup.add(_makeSwitchRow(
             _('Hide default "Show Applications" button'),
             _('Hides the dock\'s built-in app launcher icon so only the Compact Launcher button is shown.'),
@@ -154,7 +169,7 @@ export default class CompactLauncherPreferences extends ExtensionPreferences {
         ));
         sizeGroup.add(_makeSpinRow(
             _('Grid inset (px)'),
-            _('Pixel inset subtracted from the popup area when fitting icon columns, preventing overflow at borders and scrollbar.'),
+            _('Pixel inset subtracted from the popup area when fitting icon columns, preventing overflow at borders.'),
             settings, 'grid-margin-px', 0, 120, 2
         ));
 
@@ -300,6 +315,49 @@ function _makeComboRow(title, subtitle, settings, key, choices) {
         if (i >= 0 && row.get_selected() !== i) row.set_selected(i);
     });
 
+    return row;
+}
+
+/**
+ * Creates an Adw.EntryRow for an icon name or image path, with a file picker.
+ */
+function _makeIconRow(title, settings, key) {
+    const row = new Adw.EntryRow({
+        title,
+        text: settings.get_string(key),
+        show_apply_button: true,
+    });
+    row.connect('apply', () => settings.set_string(key, row.get_text().trim()));
+    settings.connect(`changed::${key}`, () => {
+        const val = settings.get_string(key);
+        if (row.get_text() !== val) row.set_text(val);
+    });
+
+    const browseBtn = new Gtk.Button({
+        icon_name: 'document-open-symbolic',
+        valign: Gtk.Align.CENTER,
+        css_classes: ['flat'],
+        tooltip_text: _('Choose image file'),
+    });
+    browseBtn.connect('clicked', () => {
+        const filter = new Gtk.FileFilter({name: _('Images')});
+        filter.add_mime_type('image/svg+xml');
+        filter.add_mime_type('image/png');
+        filter.add_mime_type('image/jpeg');
+        filter.add_mime_type('image/webp');
+
+        const dialog = new Gtk.FileDialog({default_filter: filter});
+        dialog.open(row.get_root(), null, (_d, res) => {
+            let file;
+            try {
+                file = dialog.open_finish(res);
+            } catch (_e) {
+                return; // dismissed
+            }
+            settings.set_string(key, file.get_path());
+        });
+    });
+    row.add_suffix(browseBtn);
     return row;
 }
 
@@ -581,12 +639,12 @@ function _resetToDefaults(settings) {
         'animation-time',
         'icon-size', 'cell-width', 'cell-height',
         'col-spacing', 'row-spacing',
-        'show-dock-icon', 'dock-icon-size',
+        'show-dock-icon', 'dock-icon', 'dock-icon-size',
         'popup-width', 'popup-height', 'grid-margin-px',
         'top-fraction', 'bottom-fraction',
         'min-cols', 'max-cols',
-        'hide-show-apps-button', 'dock-position',
-        'hidden-apps',
+        'hide-show-apps-button', 'dock-position', 'dock-slot',
+        'hidden-apps', 'recent-apps',
         'toggle-launcher',
     ];
     for (const key of keys)

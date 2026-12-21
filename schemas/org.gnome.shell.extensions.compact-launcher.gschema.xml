@@ -24,12 +24,12 @@
     <key name="cell-width" type="i">
       <default>104</default>
       <summary>Tile width (px)</summary>
-      <description>Fixed width of each grid cell (icon + label). Must be larger than icon-size.</description>
+      <description>Used to calculate the number of columns. Tiles then stretch to fill the popup width.</description>
       <range min="48" max="256"/>
     </key>
 
     <key name="cell-height" type="i">
-      <default>112</default>
+      <default>104</default>
       <summary>Tile height (px)</summary>
       <description>Minimum height of each grid cell (icon + label).</description>
       <range min="48" max="256"/>
@@ -59,6 +59,12 @@
       <description>When false, no launcher button is added to the dock. The keyboard shortcut keeps working.</description>
     </key>
 
+    <key name="dock-icon" type="s">
+      <default>''</default>
+      <summary>Custom dock icon</summary>
+      <description>Icon theme name or absolute path of an image file. Empty = default icon.</description>
+    </key>
+
     <key name="dock-icon-size" type="i">
       <default>48</default>
       <summary>Dock icon size (px)</summary>
@@ -85,7 +91,7 @@
     <key name="grid-margin-px" type="i">
       <default>20</default>
       <summary>Grid inset (px)</summary>
-      <description>Pixel inset subtracted from the popup width and height when calculating the icon grid area, preventing overflow at the borders and scrollbar.</description>
+      <description>Pixel inset subtracted from the popup width and height when calculating the icon grid area, preventing overflow at the borders.</description>
       <range min="0" max="120"/>
     </key>
 
@@ -132,11 +138,19 @@
     <key name="dock-position" type="s">
       <default>'left'</default>
       <summary>Dock button position</summary>
-      <description>Position of the extension button in the dock: 'left' (first) or 'right' (last).</description>
+      <description>Position of the extension button in the dock: 'left' (first), 'right' (last) or 'custom' (see dock-slot).</description>
       <choices>
         <choice value='left'/>
         <choice value='right'/>
+        <choice value='custom'/>
       </choices>
+    </key>
+
+    <key name="dock-slot" type="i">
+      <default>2</default>
+      <summary>Dock button slot</summary>
+      <description>Slot among the dock icons, counted from 1, used when dock-position is 'custom'. Past the last icon = last.</description>
+      <range min="1" max="100"/>
     </key>
 
     <!-- ── Filters ────────────────────────────────────────────────────────── -->
@@ -145,6 +159,14 @@
       <default>[]</default>
       <summary>Hidden apps</summary>
       <description>List of exact names or wildcard patterns (*) to hide from the grid. e.g. "Logs", "Libre*".</description>
+    </key>
+
+    <!-- ── Recently used apps ─────────────────────────────────────────────── -->
+
+    <key name="recent-apps" type="as">
+      <default>[]</default>
+      <summary>Recently used apps</summary>
+      <description>Desktop IDs of recently focused apps, newest first. Maintained by the extension.</description>
     </key>
 
     <!-- ── Keyboard shortcut ──────────────────────────────────────────────── -->

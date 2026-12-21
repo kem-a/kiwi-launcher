@@ -51,11 +51,11 @@ if command -v gsettings &>/dev/null; then
             animation-time
             icon-size cell-width cell-height
             col-spacing row-spacing
-            dock-icon-size hide-show-apps-button dock-position
+            dock-icon-size hide-show-apps-button dock-position dock-slot
             popup-width-fraction popup-height-fraction grid-margin
             top-fraction bottom-fraction
             min-cols max-cols
-            hidden-apps
+            hidden-apps recent-apps
         )
         for key in "${KEYS[@]}"; do
             gsettings reset "${SCHEMA_ID}" "${key}" 2>/dev/null || true

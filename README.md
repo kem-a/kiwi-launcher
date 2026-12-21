@@ -1,8 +1,8 @@
 # Compact Launcher
 
 A compact, floating application launcher for GNOME Shell, inspired by macOS Launchpad.
-Adds a button to the dock (Ubuntu Dock / Dash to Dock) that opens a scrollable icon grid
-of all your installed applications — no search bar, just scroll and click to launch.
+Adds a button to the dock (Ubuntu Dock / Dash to Dock) that opens a searchable icon grid
+of all your installed applications, with category filters and recently used apps.
 
 ![GNOME Shell 47+](https://img.shields.io/badge/GNOME%20Shell-47%2B-blue)
 ![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)
@@ -20,7 +20,9 @@ If this extension helps you, consider buying me a coffee:
 ## Features
 
 - **Scrollable app grid** — all installed apps sorted alphabetically in a clean icon grid
-- **No search bar** — just scroll and click to launch
+- **Search**: type to filter apps by name, `Enter` launches the first match
+- **Category filters**: a strip of categories, click one to filter and again to clear
+- **Recently used apps**: top row shows the apps you used last (respects GNOME's app usage privacy setting)
 - **Keyboard navigation** — arrow keys move through the grid, `Enter` launches, `Esc` closes
 - **Hover zoom** — icons enlarge slightly on hover, matching GNOME's style
 - **Smooth animations** — scale + fade on open and close (configurable duration)
@@ -29,7 +31,7 @@ If this extension helps you, consider buying me a coffee:
 - **Multi-monitor** — one launcher button per dock, popup opens on the active monitor
 - **Hidden apps filter** — exclude apps by exact name or wildcard pattern (e.g. `Libre*`)
 - **Fully configurable** — all layout and appearance parameters editable via a settings window
-- **Automatic theming** — colours follow the active GNOME theme (dark / light)
+- **Automatic theming**: dark and light looks follow the GNOME Dark Style setting
 - **Wayland compatible** — no X11 APIs used
 
 ---
@@ -94,7 +96,9 @@ The script disables the extension, clears all saved preferences, and removes the
 |---|---|
 | Click the grid icon in the dock | Toggle the launcher |
 | `↑ ↓ ← →` | Navigate the icon grid |
-| `Enter` | Launch the focused app |
+| Type | Search apps by name |
+| `Enter` | Launch the focused app, or the first match |
+| Click `…` | Open the settings |
 | `Esc` | Close the launcher |
 | Click outside the popup | Close the launcher (any monitor) |
 
@@ -109,12 +113,14 @@ Open the settings window via the **Extensions** app and choose **Extension Setti
 | Parameter | Description |
 |---|---|
 | Icon size (px) | Size of the app icon image |
-| Tile width / height (px) | Dimensions of each icon cell |
+| Tile width / height (px) | Width: used to fit the number of columns. Height: minimum cell height |
 | Horizontal / vertical spacing (px) | Gap between icon cells |
 | Show dock icon | Show or hide the launcher button in the dock |
+| Custom icon | Icon theme name or image file for the launcher button. Empty = default |
 | Dock icon size (px) | Size of the launcher button icon in the dock |
 | Hide default "Show Applications" button | Replace the stock launcher with ours |
-| Button position in dock | Left (first) or Right (last) |
+| Button position in dock | Left (first), Right (last) or Custom |
+| Custom position | Slot among the dock icons, counted from 1 |
 | Animation duration (ms) | Open/close animation speed (0 to disable) |
 
 ### Layout tab
@@ -146,7 +152,7 @@ compact_launcher/
 ├── metadata.json       Extension manifest (UUID, GNOME Shell version, schema ID)
 ├── extension.js        All runtime logic — ES modules, GNOME Shell 47+ APIs
 ├── prefs.js            Preferences window (Adwaita / GTK4)
-├── stylesheet.css      CSS — no hardcoded colours, theme-aware
+├── stylesheet.css      CSS, dark and light popup colours
 ├── install.sh          Installation script
 ├── uninstall.sh        Uninstallation script
 ├── schemas/
@@ -162,9 +168,11 @@ compact_launcher/
 CompactLauncherExtension          Extension entry point
   ├── CompactLauncherPopup        Floating popup window
   │     ├── St.Widget (overlay)   Full-stage transparent backdrop (click-to-close)
-  │     ├── St.ScrollView         Scrollable container
+  │     ├── St.Entry              Search field
+  │     ├── St.ScrollView         Category filter strip
+  │     ├── St.ScrollView         Scrollable container (recent apps + grid)
   │     └── Clutter.GridLayout    Icon grid — dynamic column count
-  │           └── AppIcon[]       St.Button + icon + wrapping label
+  │           └── AppIcon[]       St.Button + icon + label
   │
   └── DashLauncherButton          Dock button manager
         ├── St.Button × N         One button per monitor dock
