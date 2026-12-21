@@ -937,10 +937,11 @@ export default class CompactLauncherExtension extends Extension {
 
     enable() {
         const settings = this.getSettings();
+        this._settings = settings;
 
-        this._launcher   = new CompactLauncherPopup(settings);
-        this._dashButton = new DashLauncherButton(this._launcher, settings);
-        this._dashButton.addToDash();
+        this._launcher = new CompactLauncherPopup(settings);
+        this._syncDashButton();
+        settings.connectObject('changed::show-dock-icon', () => this._syncDashButton(), this);
 
         // Global keyboard shortcut (empty by default; set via preferences).
         Main.wm.addKeybinding(
@@ -952,8 +953,21 @@ export default class CompactLauncherExtension extends Extension {
         );
     }
 
+    _syncDashButton() {
+        this._dashButton?.destroy();
+        this._dashButton = null;
+
+        if (this._settings.get_boolean('show-dock-icon')) {
+            this._dashButton = new DashLauncherButton(this._launcher, this._settings);
+            this._dashButton.addToDash();
+        }
+    }
+
     disable() {
         Main.wm.removeKeybinding('toggle-launcher');
+
+        this._settings?.disconnectObject(this);
+        this._settings = null;
 
         this._dashButton?.destroy();
         this._dashButton = null;

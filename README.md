@@ -111,6 +111,7 @@ Open the settings window via the **Extensions** app and choose **Extension Setti
 | Icon size (px) | Size of the app icon image |
 | Tile width / height (px) | Dimensions of each icon cell |
 | Horizontal / vertical spacing (px) | Gap between icon cells |
+| Show dock icon | Show or hide the launcher button in the dock |
 | Dock icon size (px) | Size of the launcher button icon in the dock |
 | Hide default "Show Applications" button | Replace the stock launcher with ours |
 | Button position in dock | Left (first) or Right (last) |

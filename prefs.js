@@ -88,12 +88,20 @@ export default class CompactLauncherPreferences extends ExtensionPreferences {
         });
         iconsPage.add(dockGroup);
 
-        dockGroup.add(_makeSpinRow(
+        const dockRow = new Adw.ExpanderRow({
+            title: _('Show dock icon'),
+            subtitle: _('When off, open the launcher with the keyboard shortcut (Layout page).'),
+            show_enable_switch: true,
+        });
+        settings.bind('show-dock-icon', dockRow, 'enable-expansion', 0 /* GET | SET */);
+        dockGroup.add(dockRow);
+
+        dockRow.add_row(_makeSpinRow(
             _('Dock icon size (px)'),
             _('Fallback size. The dock may override this value at runtime.'),
             settings, 'dock-icon-size', 16, 96, 8
         ));
-        dockGroup.add(_makeComboRow(
+        dockRow.add_row(_makeComboRow(
             _('Button position in dock'),
             _('Where the launcher button appears in the dock. Takes effect after a logout/login.'),
             settings, 'dock-position',
@@ -573,7 +581,7 @@ function _resetToDefaults(settings) {
         'animation-time',
         'icon-size', 'cell-width', 'cell-height',
         'col-spacing', 'row-spacing',
-        'dock-icon-size',
+        'show-dock-icon', 'dock-icon-size',
         'popup-width', 'popup-height', 'grid-margin-px',
         'top-fraction', 'bottom-fraction',
         'min-cols', 'max-cols',

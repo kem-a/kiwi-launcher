@@ -53,6 +53,12 @@
 
     <!-- ── Dock icon ───────────────────────────────────────────────────────── -->
 
+    <key name="show-dock-icon" type="b">
+      <default>true</default>
+      <summary>Show the launcher icon in the dock</summary>
+      <description>When false, no launcher button is added to the dock. The keyboard shortcut keeps working.</description>
+    </key>
+
     <key name="dock-icon-size" type="i">
       <default>48</default>
       <summary>Dock icon size (px)</summary>
