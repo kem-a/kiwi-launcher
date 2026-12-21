@@ -89,9 +89,10 @@ class CompactLauncherAppIcon extends St.Button {
         this.appInfo = appInfo;
 
         const box = new St.BoxLayout({
-            vertical: true,
             x_align: Clutter.ActorAlign.CENTER,
         });
+        // Works on 47-51: St 'vertical' was removed in 51, 'orientation' added in 48
+        box.layout_manager.orientation = Clutter.Orientation.VERTICAL;
         this.set_child(box);
 
         // ── Icon ──────────────────────────────────────────────────────────────
@@ -198,12 +199,12 @@ class CompactLauncherPopup {
         // popup-menu-content provides a theme-aware background automatically.
         this._popup = new St.BoxLayout({
             style_class: 'popup-menu-content compact-launcher',
-            vertical: true,
             reactive: true,
             track_hover: true,
             pivot_point: new Graphene.Point({x: 0.5, y: 0.5}),
             // width set dynamically in open() based on monitor size
         });
+        this._popup.layout_manager.orientation = Clutter.Orientation.VERTICAL;
         // Prevent clicks inside the popup from propagating to the overlay
         this._popup.connectObject('button-press-event', () => Clutter.EVENT_STOP, this);
 
@@ -229,9 +230,9 @@ class CompactLauncherPopup {
 
         // St.ScrollView requires a StScrollable direct child; St.BoxLayout qualifies.
         this._gridViewport = new St.BoxLayout({
-            vertical: true,
             x_expand: true,
         });
+        this._gridViewport.layout_manager.orientation = Clutter.Orientation.VERTICAL;
         this._gridViewport.add_child(this._gridBox);
         this._scrollView.set_child(this._gridViewport);
     }
