@@ -1,18 +1,19 @@
 {
-  "name": "Compact Launcher",
-  "description": "Compact popup launcher for GNOME Shell",
-  "uuid": "compact-launcher@gilsonf",
-  "settings-schema": "org.gnome.shell.extensions.compact-launcher",
+  "name": "Kiwi Launcher",
+  "description": "Compact popup app launcher for GNOME. Part of the Kiwi family of macOS-inspired extensions.\n\nFeatures:\n- Launcher button in Dash to Dock, Ubuntu Dock or the GNOME dash\n- Search with keyboard navigation\n- Category filters\n- Recently used apps\n- Hide apps by name or wildcard pattern\n- Light, dark and high contrast looks\n- Optional background blur with Blur my Shell\n- Adjustable size, position and spacing\n\nKiwi Launcher is a fork of Compact Launcher by Gilson Fonsaca (https://github.com/gilson-fonsaca/compact-launcher), licensed under GPL-3.0.",
+  "uuid": "kiwilauncher@kemma",
+  "settings-schema": "org.gnome.shell.extensions.kiwilauncher",
+  "gettext-domain": "kiwilauncher@kemma",
   "shell-version": [
-    "47",
     "48",
     "49",
     "50",
     "51"
   ],
-  "version": 1,
-  "url": "https://github.com/gilson-fonsaca/compact-launcher.git",
+  "version-name": "1.0.0",
+  "url": "https://github.com/kem-a/kiwi-launcher",
   "donations": {
-    "buymeacoffee": "Gilsonf"
+    "kofi": "arnisk",
+    "github": "kem-a"
   }
 }

@@ -1,55 +1,54 @@
 /*
- * Compact Launcher – stylesheet.css
+ * SPDX-License-Identifier: GPL-3.0-only
  *
- * Design philosophy
- * -----------------
- * – Popup colours are defined per theme in the .light / .dark blocks; the
- *   class is set in JS from the Shell's own style variant. High contrast
- *   adds .high-contrast to .dark, as the Shell's own variant is dark only.
- * – Colours are those of the stock Shell theme (Adwaita): popup menu for the
- *   box, icon button for the chips, flat icon button for tiles and "more".
- * – The popup background is set in JS (POPUP_COLORS), as its opacity is a setting.
- * – The popup shadow is set in JS (POPUP_SHADOWS), as Blur my Shell overrides it here.
- * – Everything else (icon sizes, spacing, border-radius, animations) is
- *   defined here.
+ * Kiwi Launcher: styles for the popup
+ * Copyright (C) 2026 Gilson Fonsaca (original author, Compact Launcher)
+ * Copyright (C) 2026 Arnis Kemlers
+ *
+ * Based on Compact Launcher, https://github.com/gilson-fonsaca/compact-launcher
+ * Modified by Arnis Kemlers since 2026-07-24, see the git history for details.
+ *
+ * Colours are those of the stock Shell theme, per .light or .dark class. High
+ * contrast adds .high-contrast to .dark, as the Shell's own variant is dark only.
+ * The popup background and shadow are set in src/launcherPopup.js.
  */
 
-/* ── Popup box ────────────────────────────────────────────────────────────── */
+/* Popup box */
 
-.compact-launcher {
+.kiwi-launcher {
     border-radius: 32px;
     padding: 0;
 }
 
-.compact-launcher.dark {
+.kiwi-launcher.dark {
     border: 1px solid #424247;
     color: #ffffff;
 }
 
-.compact-launcher.light {
+.kiwi-launcher.light {
     border: 1px solid #e6e6eb;
     color: #222226;
 }
 
-.compact-launcher.high-contrast {
+.kiwi-launcher.high-contrast {
     border: 1px solid rgba(255, 255, 255, 0.5);
 }
 
-/* ── Header: search field ─────────────────────────────────────────────────── */
+/* Header: search field */
 
-.compact-launcher-header {
+.kiwi-launcher-header {
     padding: 0 20px;
     height: 55px;
     spacing: 8px;
 }
 
-.compact-launcher-header-icon {
+.kiwi-launcher-header-icon {
     icon-size: 32px;
 }
 
-.compact-launcher-search,
-.compact-launcher-search:hover,
-.compact-launcher-search:focus {
+.kiwi-launcher-search,
+.kiwi-launcher-search:hover,
+.kiwi-launcher-search:focus {
     background-color: transparent;
     border: none;
     box-shadow: none !important;
@@ -59,129 +58,129 @@
     caret-size: 2px;
 }
 
-.compact-launcher-more {
+.kiwi-launcher-more {
     padding: 4px;
     border-radius: 99px;
 }
 
-.compact-launcher-more StIcon {
+.kiwi-launcher-more StIcon {
     icon-size: 16px;
 }
 
-.dark .compact-launcher-header-icon,
-.dark .compact-launcher-search StLabel.hint-text {
+.dark .kiwi-launcher-header-icon,
+.dark .kiwi-launcher-search StLabel.hint-text {
     color: rgba(255, 255, 255, 0.7);
 }
 
-.dark .compact-launcher-more,
-.dark .compact-launcher-search {
+.dark .kiwi-launcher-more,
+.dark .kiwi-launcher-search {
     color: #ffffff;
 }
 
-.light .compact-launcher-header-icon,
-.light .compact-launcher-search StLabel.hint-text {
+.light .kiwi-launcher-header-icon,
+.light .kiwi-launcher-search StLabel.hint-text {
     color: rgba(34, 34, 38, 0.7);
 }
 
-.light .compact-launcher-more,
-.light .compact-launcher-search {
+.light .kiwi-launcher-more,
+.light .kiwi-launcher-search {
     color: #222226;
 }
 
-/* ── Separators ───────────────────────────────────────────────────────────── */
+/* Separators */
 
-.compact-launcher-separator {
+.kiwi-launcher-separator {
     height: 1px;
     margin: 0 20px;
 }
 
-.dark .compact-launcher-separator {
+.dark .kiwi-launcher-separator {
     background-color: rgba(255, 255, 255, 0.1);
 }
 
-.light .compact-launcher-separator {
+.light .kiwi-launcher-separator {
     background-color: rgba(34, 34, 38, 0.15);
 }
 
-.high-contrast .compact-launcher-separator {
+.high-contrast .kiwi-launcher-separator {
     background-color: rgba(255, 255, 255, 0.5);
 }
 
-/* ── Category filter chips ────────────────────────────────────────────────── */
+/* Category filter chips */
 
-.compact-launcher-chips {
+.kiwi-launcher-chips {
     padding: 10px 20px;
     spacing: 8px;
 }
 
-.compact-launcher-chip {
+.kiwi-launcher-chip {
     font-size: 1em;
     padding: 3px 8px;
     border-radius: 9px;
 }
 
-.dark .compact-launcher-chip {
+.dark .kiwi-launcher-chip {
     background-color: st-mix(#ffffff, #36363a, 9%);
     color: #ffffff;
 }
 
-.dark .compact-launcher-chip:hover {
+.dark .kiwi-launcher-chip:hover {
     background-color: st-lighten(st-mix(#ffffff, #36363a, 9%), 4%);
 }
 
-.dark .compact-launcher-chip:checked {
+.dark .kiwi-launcher-chip:checked {
     background-color: st-lighten(st-mix(#ffffff, #36363a, 9%), 8%);
 }
 
-.light .compact-launcher-chip {
+.light .kiwi-launcher-chip {
     background-color: st-mix(#222226, #fafafb, 12%);
     color: #222226;
 }
 
-.light .compact-launcher-chip:hover {
+.light .kiwi-launcher-chip:hover {
     background-color: st-darken(st-mix(#222226, #fafafb, 12%), 4%);
 }
 
-.light .compact-launcher-chip:checked {
+.light .kiwi-launcher-chip:checked {
     background-color: st-darken(st-mix(#222226, #fafafb, 12%), 8%);
 }
 
-.high-contrast .compact-launcher-chip {
+.high-contrast .kiwi-launcher-chip {
     background-color: st-mix(st-mix(#ffffff, #1a1a1a, 9%), #ffffff, 87%);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
 }
 
-.high-contrast .compact-launcher-chip:hover {
+.high-contrast .kiwi-launcher-chip:hover {
     background-color: st-mix(st-lighten(st-mix(#ffffff, #1a1a1a, 9%), 4%), #ffffff, 87%);
 }
 
-.high-contrast .compact-launcher-chip:checked {
+.high-contrast .kiwi-launcher-chip:checked {
     background-color: st-mix(st-lighten(st-mix(#ffffff, #1a1a1a, 9%), 8%), #ffffff, 87%);
 }
 
-/* ── Scrollbar ────────────────────────────────────────────────────────────── */
+/* Scrollbar */
 
-.compact-launcher-scroll StScrollBar {
+.kiwi-launcher-scroll StScrollBar {
     /* Keeps the handle clear of the rounded popup corner */
     padding-bottom: 16px;
 }
 
-/* ── App grid container ───────────────────────────────────────────────────── */
+/* App grid container */
 
-.compact-launcher-grid {
-    /* Keep the horizontal padding in sync with GRID_PADDING in extension.js */
+.kiwi-launcher-grid {
+    /* Keep the horizontal padding in sync with GRID_PADDING in src/launcherPopup.js */
     padding: 8px 20px;
 }
 
-/* ── Individual app icon tile ────────────────────────────────────────────────
+/* Individual app icon tile
  *
  * Each tile is an AppIcon (St.Button) that holds a vertical St.BoxLayout with
- * an icon bin + label. Every tile gets the same width in JS so that
+ * an icon and a label. Every tile gets the same width in JS so that
  * Clutter.GridLayout produces a perfectly uniform grid.
  */
-.compact-launcher-app-icon {
-    /* width and min-height are set in JS, do NOT redefine them here. */
-    /* Keep the vertical padding in sync with TILE_PADDING in extension.js */
+.kiwi-launcher-app-icon {
+    /* width and min-height are set in JS, do not redefine them here. */
+    /* Keep the vertical padding in sync with TILE_PADDING in src/launcherPopup.js */
     padding: 8px;
     border-radius: 12px;
     /* Background transition for the hover and focus highlight */
@@ -190,89 +189,78 @@
 }
 
 /* St barely blurs a 1px radius, so a smaller shadow is not visible */
-.compact-launcher-app-icon StIcon {
+.kiwi-launcher-app-icon StIcon {
     icon-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
 }
 
-.high-contrast .compact-launcher-app-icon StIcon {
+.high-contrast .kiwi-launcher-app-icon StIcon {
     icon-shadow: none;
 }
 
 /* Keyboard focus ring. St draws an inset shadow only over a background. */
-.dark .compact-launcher-app-icon:focus,
-.dark .compact-launcher-more:focus {
+.dark .kiwi-launcher-app-icon:focus,
+.dark .kiwi-launcher-more:focus {
     background-color: st-mix(st-mix(-st-accent-color, #ffffff, 60%), rgba(54, 54, 58, 0.25), 5%);
 }
 
-.light .compact-launcher-app-icon:focus,
-.light .compact-launcher-more:focus {
+.light .kiwi-launcher-app-icon:focus,
+.light .kiwi-launcher-more:focus {
     background-color: st-mix(-st-accent-color, rgba(250, 250, 251, 0.25), 5%);
 }
 
-.dark .compact-launcher-app-icon:focus,
-.dark .compact-launcher-chip:focus,
-.dark .compact-launcher-more:focus {
+.dark .kiwi-launcher-app-icon:focus,
+.dark .kiwi-launcher-chip:focus,
+.dark .kiwi-launcher-more:focus {
     box-shadow: inset 0 0 0 2px st-transparentize(st-mix(-st-accent-color, #ffffff, 60%), 0.2);
 }
 
-.light .compact-launcher-app-icon:focus,
-.light .compact-launcher-chip:focus,
-.light .compact-launcher-more:focus {
+.light .kiwi-launcher-app-icon:focus,
+.light .kiwi-launcher-chip:focus,
+.light .kiwi-launcher-more:focus {
     box-shadow: inset 0 0 0 2px st-transparentize(-st-accent-color, 0.2);
 }
 
-.dark .compact-launcher-app-icon:hover,
-.dark .compact-launcher-more:hover {
+.dark .kiwi-launcher-app-icon:hover,
+.dark .kiwi-launcher-more:hover {
     background-color: st-lighten(#36363a, 7%);
 }
 
-.dark .compact-launcher-app-icon:active,
-.dark .compact-launcher-more:active {
+.dark .kiwi-launcher-app-icon:active,
+.dark .kiwi-launcher-more:active {
     background-color: st-lighten(#36363a, 9%);
 }
 
-.light .compact-launcher-app-icon:hover,
-.light .compact-launcher-more:hover {
+.light .kiwi-launcher-app-icon:hover,
+.light .kiwi-launcher-more:hover {
     background-color: st-darken(#fafafb, 7%);
 }
 
-.light .compact-launcher-app-icon:active,
-.light .compact-launcher-more:active {
+.light .kiwi-launcher-app-icon:active,
+.light .kiwi-launcher-more:active {
     background-color: st-darken(#fafafb, 9%);
 }
 
-/* ── App name label ───────────────────────────────────────────────────────── */
+/* App name label */
 
-.compact-launcher-app-label {
+.kiwi-launcher-app-label {
     font-size: 1em;
     text-align: center;
     padding-top: 5px;
-    /* colour intentionally omitted – inherits from .compact-launcher */
+    /* colour intentionally omitted, it inherits from .kiwi-launcher */
 }
 
-
-/* ── Empty search ─────────────────────────────────────────────────────────── */
+/* Empty search */
 
 /* Same font as .search-statustext in the stock Shell theme */
-.compact-launcher-no-results {
+.kiwi-launcher-no-results {
     font-size: 1.818em;
     font-weight: 800;
 }
 
-.dark .compact-launcher-no-results {
+.dark .kiwi-launcher-no-results {
     color: rgba(255, 255, 255, 0.7);
 }
 
-.light .compact-launcher-no-results {
+.light .kiwi-launcher-no-results {
     color: rgba(34, 34, 38, 0.7);
-}
-
-/* ── Panel button ─────────────────────────────────────────────────────────── */
-
-/*
- * "panel-button" already defines all necessary panel styling.
- * We only add a tiny left-margin so it doesn't overlap the Activities button.
- */
-.compact-launcher-panel-btn {
-    margin-left: 2px;
 }

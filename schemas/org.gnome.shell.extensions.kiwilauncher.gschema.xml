@@ -1,9 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<schemalist>
-  <schema id="org.gnome.shell.extensions.compact-launcher"
-          path="/org/gnome/shell/extensions/compact-launcher/">
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
 
-    <!-- ── Animation ──────────────────────────────────────────────────────── -->
+  Kiwi Launcher settings
+  Copyright (C) 2026 Gilson Fonsaca (original author, Compact Launcher)
+  Copyright (C) 2026 Arnis Kemlers
+
+  Based on Compact Launcher, https://github.com/gilson-fonsaca/compact-launcher
+  Modified by Arnis Kemlers since 2026-07-24, see the git history for details.
+-->
+<schemalist>
+  <schema id="org.gnome.shell.extensions.kiwilauncher"
+          path="/org/gnome/shell/extensions/kiwilauncher/">
+
+    <!-- Animation -->
 
     <key name="animation-time" type="i">
       <default>180</default>
@@ -12,7 +22,7 @@
       <range min="0" max="1000"/>
     </key>
 
-    <!-- ── App icon tiles ─────────────────────────────────────────────────── -->
+    <!-- App icon tiles -->
 
     <key name="icon-size" type="i">
       <default>64</default>
@@ -35,7 +45,7 @@
       <range min="48" max="256"/>
     </key>
 
-    <!-- ── Grid spacing ───────────────────────────────────────────────────── -->
+    <!-- Grid spacing -->
 
     <key name="col-spacing" type="i">
       <default>0</default>
@@ -51,7 +61,7 @@
       <range min="0" max="64"/>
     </key>
 
-    <!-- ── Dock icon ───────────────────────────────────────────────────────── -->
+    <!-- Dock icon -->
 
     <key name="show-dock-icon" type="b">
       <default>true</default>
@@ -65,7 +75,7 @@
       <description>Icon theme name or absolute path of an image file. Empty = default icon.</description>
     </key>
 
-    <!-- ── Popup dimensions ───────────────────────────────────────────────── -->
+    <!-- Popup dimensions -->
 
     <key name="popup-width" type="i">
       <default>960</default>
@@ -95,7 +105,7 @@
       <range min="0" max="100"/>
     </key>
 
-    <!-- ── Popup position ─────────────────────────────────────────────────── -->
+    <!-- Popup position -->
 
     <key name="top-fraction" type="d">
       <default>0.12</default>
@@ -111,7 +121,7 @@
       <range min="0.0" max="0.5"/>
     </key>
 
-    <!-- ── Columns ────────────────────────────────────────────────────────── -->
+    <!-- Columns -->
 
     <key name="min-cols" type="i">
       <default>4</default>
@@ -127,12 +137,12 @@
       <range min="0" max="20"/>
     </key>
 
-    <!-- ── Dock button ───────────────────────────────────────────────────── -->
+    <!-- Dock button -->
 
     <key name="hide-show-apps-button" type="b">
       <default>true</default>
       <summary>Hide the default "Show Applications" button</summary>
-      <description>When true, the dock's built-in "Show Applications" button is hidden so the Compact Launcher button is the only app launcher icon.</description>
+      <description>When true, the dock's built-in "Show Applications" button is hidden so the Kiwi Launcher button is the only app launcher icon.</description>
     </key>
 
     <key name="dock-position" type="s">
@@ -153,7 +163,7 @@
       <range min="1" max="100"/>
     </key>
 
-    <!-- ── Filters ────────────────────────────────────────────────────────── -->
+    <!-- Filters -->
 
     <key name="hidden-apps" type="as">
       <default>[]</default>
@@ -161,7 +171,7 @@
       <description>List of exact names or wildcard patterns (*) to hide from the grid. e.g. "Logs", "Libre*".</description>
     </key>
 
-    <!-- ── Recently used apps ─────────────────────────────────────────────── -->
+    <!-- Recently used apps -->
 
     <key name="recent-apps" type="as">
       <default>[]</default>
@@ -169,12 +179,12 @@
       <description>Desktop IDs of recently focused apps, newest first. Maintained by the extension.</description>
     </key>
 
-    <!-- ── Keyboard shortcut ──────────────────────────────────────────────── -->
+    <!-- Keyboard shortcut -->
 
     <key name="toggle-launcher" type="as">
       <default>[]</default>
       <summary>Keyboard shortcut to open the launcher</summary>
-      <description>Global keyboard shortcut that toggles the Compact Launcher popup. Empty = disabled.</description>
+      <description>Global keyboard shortcut that toggles the Kiwi Launcher popup. Empty = disabled.</description>
     </key>
 
   </schema>
