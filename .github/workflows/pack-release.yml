@@ -1,0 +1,41 @@
+name: Pack and upload GNOME extension on release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:  # allows manual triggering for testing
+
+permissions:
+  contents: write
+
+jobs:
+  pack:
+    name: Pack extension and upload
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y gnome-shell jq
+
+      - id: pack
+        name: Pack extension and set asset name
+        run: |
+          set -euo pipefail
+          gnome-extensions pack --extra-source=icons --extra-source=src --extra-source=prefs.css --extra-source=LICENSE .
+          version=$(jq -er '."version-name"' metadata.json)
+          asset="kiwilauncher@kemma.shell-extension-${version}.zip"
+          mv kiwilauncher@kemma.shell-extension.zip "$asset"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+
+      - name: Verify package
+        run: unzip -l "${{ steps.pack.outputs.asset }}"
+
+      - name: Upload pack to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" "${{ steps.pack.outputs.asset }}" --clobber
