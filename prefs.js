@@ -1,674 +1,533 @@
-/**
- * Compact Launcher – Preferences
+/*
+ * SPDX-License-Identifier: GPL-3.0-only
  *
- * Settings window accessible via the GNOME Extensions app or through
- * the right-click context menu on the dock button.
+ * Kiwi Launcher: preferences window
+ * Copyright (C) 2026 Gilson Fonsaca (original author, Compact Launcher)
+ * Copyright (C) 2026 Arnis Kemlers
+ *
+ * Based on Compact Launcher, https://github.com/gilson-fonsaca/compact-launcher
+ * Modified by Arnis Kemlers since 2026-07-24, see the git history for details.
  */
 
 import Adw from 'gi://Adw';
-import Gtk from 'gi://Gtk';
 import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Gtk from 'gi://Gtk';
+
 import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-export default class CompactLauncherPreferences extends ExtensionPreferences {
+const UPSTREAM_URL = 'https://github.com/gilson-fonsaca/compact-launcher';
 
+export default class KiwiLauncherPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
-        const settings = this.getSettings();
+        this._window = window;
+        this._settings = this.getSettings();
 
-        window.set_default_size(620, 720);
-        window.set_title(_('Compact Launcher'));
+        window.title = this.metadata.name;
+        window.set_default_size(510, 710);
+        window.set_search_enabled(true);
 
-        // ── Page: Icons ───────────────────────────────────────────────────────
-        const iconsPage = new Adw.PreferencesPage({
-            title: _('Icons'),
-            icon_name: 'applications-graphics-symbolic',
+        const cssProvider = new Gtk.CssProvider();
+        cssProvider.load_from_path(GLib.build_filenamev([this.path, 'prefs.css']));
+        Gtk.StyleContext.add_provider_for_display(
+            window.get_display(), cssProvider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+
+        // The process outlives this window and hosts other extensions' windows
+        this._handlers = [];
+        window.connect('close-request', () => {
+            this._handlers.forEach(id => this._settings.disconnect(id));
+            Gtk.StyleContext.remove_provider_for_display(window.get_display(), cssProvider);
+            this._handlers = null;
+            this._settings = null;
+            this._window = null;
         });
-        window.add(iconsPage);
 
-        // ── How changes are applied (info notice) ─────────────────────────────
-        const infoGroup = new Adw.PreferencesGroup();
-        iconsPage.add(infoGroup);
+        window.add(this._createAboutPage());
+        window.add(this._createDockPage());
+        window.add(this._createLayoutPage());
+        window.add(this._createOptionsPage());
+    }
 
-        const infoRow = new Adw.ActionRow({
-            title: _('How changes are applied'),
-            subtitle: _(
-                '• Icon spacing: applied immediately.\n' +
-                '• Size, layout and filters: applied on the next launcher open.\n' +
-                '• Log out and back in to ensure all changes take effect.'
-            ),
-            icon_name: 'dialog-information-symbolic',
+    // About page
+
+    _createAboutPage() {
+        const {url, 'version-name': versionName, version} = this.metadata;
+        const page = new Adw.PreferencesPage({
+            title: _('About'),
+            icon_name: 'help-about-symbolic',
         });
-        infoGroup.add(infoRow);
 
-        // Group: App tiles
-        const tileGroup = new Adw.PreferencesGroup({
-            title: _('App Tiles'),
-            description: _('Size of each cell in the icon grid.'),
+        const header = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            spacing: 12,
+            halign: Gtk.Align.CENTER,
         });
-        iconsPage.add(tileGroup);
+        header.append(new Gtk.Picture({
+            file: this.dir.resolve_relative_path('icons/kiwi-launcher.svg'),
+            width_request: 128,
+            height_request: 128,
+            content_fit: Gtk.ContentFit.CONTAIN,
+            halign: Gtk.Align.CENTER,
+        }));
+        header.append(new Gtk.Label({
+            label: this.metadata.name,
+            css_classes: ['title-1'],
+        }));
+        header.append(new Gtk.Label({label: 'Arnis Kemlers (kem-a)'}));
+        header.append(new Gtk.Label({
+            label: _('Based on Compact Launcher by Gilson Fonsaca'),
+            css_classes: ['dim-label', 'caption'],
+        }));
 
-        tileGroup.add(_makeSpinRow(
-            _('Icon size (px)'),
-            _('Size in pixels of the icon image inside each tile.'),
-            settings, 'icon-size', 16, 128, 8
-        ));
-        tileGroup.add(_makeSpinRow(
-            _('Tile width (px)'),
-            _('Used to fit the number of columns. Tiles then stretch to fill the popup.'),
-            settings, 'cell-width', 48, 256, 8
-        ));
-        tileGroup.add(_makeSpinRow(
-            _('Tile height (px)'),
-            _('Minimum height of each cell (icon + label).'),
-            settings, 'cell-height', 48, 256, 8
-        ));
-
-        // Group: Grid spacing
-        const spacingGroup = new Adw.PreferencesGroup({
-            title: _('Grid Spacing'),
-            description: _('Gap between cells in the icon grid.'),
+        // extensions.gnome.org adds the numeric version on upload
+        const versionButton = new Gtk.Button({
+            label: version ? `${versionName} (${version})` : versionName,
+            halign: Gtk.Align.CENTER,
+            tooltip_text: _('Change log'),
+            css_classes: ['pill', 'kiwi-launcher-version-button'],
         });
-        iconsPage.add(spacingGroup);
+        versionButton.connect('clicked', () =>
+            this._openUri(`${url}/releases/tag/v${versionName}`));
+        header.append(versionButton);
 
-        spacingGroup.add(_makeSpinRow(
-            _('Horizontal spacing (px)'),
-            _('Gap between icon columns.'),
-            settings, 'col-spacing', 0, 64, 2
-        ));
-        spacingGroup.add(_makeSpinRow(
-            _('Vertical spacing (px)'),
-            _('Gap between icon rows.'),
-            settings, 'row-spacing', 0, 64, 2
-        ));
+        const headerGroup = new Adw.PreferencesGroup();
+        headerGroup.add(header);
+        page.add(headerGroup);
 
-        // Group: Dock
-        const dockGroup = new Adw.PreferencesGroup({
-            title: _('Dock Icon'),
+        // Links on the left, donations on the right
+        const links = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            spacing: 12,
+            hexpand: true,
         });
-        iconsPage.add(dockGroup);
+        links.append(this._createCard(this._createLinkRow(_('Website'), url)));
+        links.append(this._createCard(this._createLinkRow(_('Report an Issue'), `${url}/issues`)));
+
+        const legalRow = new Adw.ActionRow({title: _('Legal'), activatable: true});
+        legalRow.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
+        legalRow.connect('activated', () => this._showLegalDialog());
+        links.append(this._createCard(
+            this._createLinkRow(_('Credits'), `${url}#credits`),
+            legalRow));
+
+        const donations = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            spacing: 24,
+            valign: Gtk.Align.CENTER,
+            hexpand: true,
+        });
+        const qrButton = new Gtk.Button({
+            child: new Gtk.Image({gicon: this._getIcon('qrcode-symbolic'), pixel_size: 128}),
+            halign: Gtk.Align.CENTER,
+            tooltip_text: 'Ko-fi',
+            css_classes: ['flat'],
+        });
+        qrButton.connect('clicked', () => this._openUri('https://ko-fi.com/arnisk'));
+        donations.append(qrButton);
+
+        const sponsorContent = new Gtk.Box({spacing: 8});
+        sponsorContent.append(new Gtk.Image({gicon: this._getIcon('github-symbolic')}));
+        sponsorContent.append(new Gtk.Label({label: _('Support Me ♡')}));
+        const sponsorButton = new Gtk.Button({
+            child: sponsorContent,
+            halign: Gtk.Align.CENTER,
+            tooltip_text: _('Become a sponsor on GitHub'),
+            css_classes: ['pill', 'kiwi-launcher-sponsor-button'],
+        });
+        sponsorButton.connect('clicked', () => this._openUri('https://github.com/sponsors/kem-a'));
+        donations.append(sponsorButton);
+
+        const columns = new Gtk.Box({
+            spacing: 24,
+            margin_top: 8,
+            margin_bottom: 16,
+            homogeneous: true,
+        });
+        columns.append(links);
+        columns.append(donations);
+        const columnsGroup = new Adw.PreferencesGroup();
+        columnsGroup.add(columns);
+        page.add(columnsGroup);
+
+        // Stack the columns in a narrow window
+        const breakpoint = new Adw.Breakpoint({
+            condition: Adw.BreakpointCondition.parse('max-width: 500sp'),
+        });
+        breakpoint.add_setter(columns, 'orientation', Gtk.Orientation.VERTICAL);
+        breakpoint.add_setter(columns, 'homogeneous', false);
+        this._window.add_breakpoint(breakpoint);
+
+        return page;
+    }
+
+    _showLegalDialog() {
+        const page = new Adw.PreferencesPage();
+
+        const licenseGroup = new Adw.PreferencesGroup({
+            title: _('License'),
+            description: _('Kiwi Launcher is free and open source software. It comes with absolutely no warranty.'),
+        });
+        licenseGroup.add(this._createLinkRow(
+            _('GNU General Public License v3.0'), `${this.metadata.url}/blob/main/LICENSE`));
+        page.add(licenseGroup);
+
+        page.add(new Adw.PreferencesGroup({
+            title: _('Copyright'),
+            description: '© 2026 Gilson Fonsaca (Compact Launcher)\n© 2026 Arnis Kemlers',
+        }));
+
+        const originGroup = new Adw.PreferencesGroup({
+            title: _('Original Project'),
+            description: _('Kiwi Launcher is a modified version of Compact Launcher, created by Gilson Fonsaca.'),
+        });
+        originGroup.add(this._createLinkRow('Compact Launcher', UPSTREAM_URL));
+        page.add(originGroup);
+
+        const toolbarView = new Adw.ToolbarView({content: page});
+        toolbarView.add_top_bar(new Adw.HeaderBar());
+        new Adw.Dialog({
+            title: _('Legal'),
+            content_width: 420,
+            content_height: 560,
+            presentation_mode: Adw.DialogPresentationMode.BOTTOM_SHEET,
+            child: toolbarView,
+        }).present(this._window);
+    }
+
+    // Settings pages
+
+    _createDockPage() {
+        const page = new Adw.PreferencesPage({
+            title: _('Dock'),
+            icon_name: 'view-app-grid-symbolic',
+        });
+        const group = new Adw.PreferencesGroup({
+            title: _('Dock'),
+            description: _('Works with Dash to Dock, Ubuntu Dock and the GNOME dash'),
+        });
+        page.add(group);
 
         const dockRow = new Adw.ExpanderRow({
-            title: _('Show dock icon'),
-            subtitle: _('When off, open the launcher with the keyboard shortcut (Layout page).'),
+            title: _('Show Dock Icon'),
+            subtitle: _('When off, open the launcher with the keyboard shortcut'),
             show_enable_switch: true,
         });
-        settings.bind('show-dock-icon', dockRow, 'enable-expansion', 0 /* GET | SET */);
-        dockGroup.add(dockRow);
+        this._bind('show-dock-icon', dockRow, 'enable-expansion');
+        group.add(dockRow);
 
-        dockRow.add_row(_makeIconRow(
-            _('Custom icon: name or file path (empty = default)'),
-            settings, 'dock-icon'
-        ));
-        dockRow.add_row(_makeComboRow(
-            _('Button position in dock'),
-            _('Where the launcher button appears in the dock.'),
-            settings, 'dock-position',
-            [
-                {value: 'left',  label: _('Left (first)')},
-                {value: 'right', label: _('Right (last)')},
-                {value: 'custom', label: _('Custom')},
-            ]
-        ));
-        const slotRow = _makeSpinRow(
-            _('Custom position'),
-            _('Counted from the first dock icon: 1 is first, 3 is after two apps.'),
-            settings, 'dock-slot', 1, 100, 1
-        );
-        const syncSlotRow = () =>
-            slotRow.set_sensitive(settings.get_string('dock-position') === 'custom');
-        syncSlotRow();
-        settings.connect('changed::dock-position', syncSlotRow);
-        dockRow.add_row(slotRow);
-        dockGroup.add(_makeSwitchRow(
-            _('Hide default "Show Applications" button'),
-            _('Hides the dock\'s built-in app launcher icon so only the Compact Launcher button is shown.'),
-            settings, 'hide-show-apps-button'
-        ));
+        dockRow.add_row(this._createIconRow());
 
-        // Group: Animation
-        const animGroup = new Adw.PreferencesGroup({
-            title: _('Animation'),
+        const positions = ['left', 'right', 'custom'];
+        const positionRow = new Adw.ComboRow({
+            title: _('Position'),
+            model: Gtk.StringList.new([_('First'), _('Last'), _('Custom')]),
         });
-        iconsPage.add(animGroup);
+        positionRow.connect('notify::selected', () =>
+            this._settings.set_string('dock-position', positions[positionRow.selected]));
+        dockRow.add_row(positionRow);
 
-        animGroup.add(_makeSpinRow(
-            _('Animation duration (ms)'),
-            _('Duration in milliseconds of the open/close animation. Set to 0 to disable.'),
-            settings, 'animation-time', 0, 1000, 10
-        ));
+        const slotRow = this._createSpinRow('dock-slot', 1, 100, 1,
+            _('Custom Position'),
+            _('1 is before the first app, 3 is after two apps'));
+        dockRow.add_row(slotRow);
 
-        // ── Page: Layout ──────────────────────────────────────────────────────
-        const layoutPage = new Adw.PreferencesPage({
+        this._watch('dock-position', () => {
+            const position = this._settings.get_string('dock-position');
+            positionRow.selected = positions.indexOf(position);
+            slotRow.sensitive = position === 'custom';
+        });
+
+        const hideRow = new Adw.SwitchRow({
+            title: _('Hide Show Apps Button'),
+            subtitle: _("Hide the dock's own button. Requires Dash to Dock or Ubuntu Dock"),
+        });
+        this._bind('hide-show-apps-button', hideRow, 'active');
+        group.add(hideRow);
+
+        return page;
+    }
+
+    _createLayoutPage() {
+        const page = new Adw.PreferencesPage({
             title: _('Layout'),
             icon_name: 'view-grid-symbolic',
         });
-        window.add(layoutPage);
 
-        // Group: Popup size
-        const sizeGroup = new Adw.PreferencesGroup({
-            title: _('Popup Size'),
-            description: _('Popup dimensions in pixels. Changes take effect on the next launcher open.'),
+        page.add(this._createGroup(_('Popup'), _('Changes apply the next time the launcher opens'),
+            this._createSpinRow('popup-width', 200, 3840, 10,
+                _('Width')),
+            this._createSpinRow('popup-height', 200, 2160, 10,
+                _('Maximum Height'),
+                _('The top and bottom gaps can reduce it')),
+            this._createSpinRow('background-opacity', 0, 100, 5,
+                _('Background Opacity'),
+                _('Below 100, Blur my Shell can blur the area behind the popup')),
+            this._createSpinRow('top-fraction', 0, 0.5, 0.01,
+                _('Top Gap'),
+                _('Smallest gap above the popup, as a fraction of the monitor height')),
+            this._createSpinRow('bottom-fraction', 0, 0.5, 0.01,
+                _('Bottom Gap'),
+                _('Gap below the popup, as a fraction of the monitor height'))));
+
+        page.add(this._createGroup(_('App Tiles'), null,
+            this._createSpinRow('icon-size', 16, 128, 8,
+                _('Icon Size')),
+            this._createSpinRow('cell-width', 48, 256, 8,
+                _('Tile Width'),
+                _('Sets how many columns fit. Tiles then stretch to fill the popup')),
+            this._createSpinRow('cell-height', 48, 256, 8,
+                _('Tile Height'))));
+
+        page.add(this._createGroup(_('Grid'), null,
+            this._createSpinRow('min-cols', 1, 20, 1,
+                _('Minimum Columns')),
+            this._createSpinRow('max-cols', 0, 20, 1,
+                _('Maximum Columns'),
+                _('0 is automatic')),
+            this._createSpinRow('col-spacing', 0, 64, 2,
+                _('Horizontal Spacing')),
+            this._createSpinRow('row-spacing', 0, 64, 2,
+                _('Vertical Spacing')),
+            this._createSpinRow('grid-margin-px', 0, 120, 2,
+                _('Inset'),
+                _('Taken off the popup size when fitting the columns'))));
+
+        return page;
+    }
+
+    _createOptionsPage() {
+        const page = new Adw.PreferencesPage({
+            title: _('Options'),
+            icon_name: 'preferences-other-symbolic',
         });
-        layoutPage.add(sizeGroup);
 
-        sizeGroup.add(_makeSpinRow(
-            _('Width (px)'),
-            _('Popup width in pixels.'),
-            settings, 'popup-width', 200, 3840, 10
-        ));
-        sizeGroup.add(_makeSpinRow(
-            _('Max height (px)'),
-            _('Maximum popup height in pixels. May be reduced further by the bottom gap setting.'),
-            settings, 'popup-height', 200, 2160, 10
-        ));
-        sizeGroup.add(_makeSpinRow(
-            _('Grid inset (px)'),
-            _('Pixel inset subtracted from the popup area when fitting icon columns, preventing overflow at borders.'),
-            settings, 'grid-margin-px', 0, 120, 2
-        ));
+        page.add(this._createGroup(_('General'), null,
+            this._createShortcutRow(),
+            this._createSpinRow('animation-time', 0, 1000, 10,
+                _('Animation Duration'),
+                _('In milliseconds, 0 turns the animation off'))));
 
-        // Group: Background
-        const backgroundGroup = new Adw.PreferencesGroup({
-            title: _('Popup Background'),
+        page.add(this._createHiddenAppsGroup());
+
+        const resetButton = new Gtk.Button({
+            label: _('Restore Defaults'),
+            halign: Gtk.Align.CENTER,
+            css_classes: ['pill', 'destructive-action'],
         });
-        layoutPage.add(backgroundGroup);
-
-        backgroundGroup.add(_makeSpinRow(
-            _('Background opacity (%)'),
-            _('100 is solid. Below 100, the Blur my Shell extension blurs the area behind the popup if its popup blur is on.'),
-            settings, 'background-opacity', 0, 100, 5
-        ));
-
-        // Group: Position
-        const posGroup = new Adw.PreferencesGroup({
-            title: _('Popup Position'),
-            description: _('Distance from monitor edges (e.g. 0.12 = 12%).'),
-        });
-        layoutPage.add(posGroup);
-
-        posGroup.add(_makeDoubleSpinRow(
-            _('Top gap (monitor fraction)'),
-            _('Minimum distance from the top of the monitor. The popup grows upward from the bottom; this value prevents it from going too high. e.g. 0.12 = 12%.'),
-            settings, 'top-fraction', 0.0, 0.5, 0.01
-        ));
-        posGroup.add(_makeDoubleSpinRow(
-            _('Bottom gap (monitor fraction)'),
-            _('Primary anchor: the popup bottom edge is placed here. e.g. 0.12 → 12% from the bottom of the monitor (above the dock).'),
-            settings, 'bottom-fraction', 0.0, 0.5, 0.01
-        ));
-
-        // Group: Columns
-        const colsGroup = new Adw.PreferencesGroup({
-            title: _('Icon Columns'),
-        });
-        layoutPage.add(colsGroup);
-
-        colsGroup.add(_makeSpinRow(
-            _('Minimum columns'),
-            _('Minimum number of columns, regardless of monitor size.'),
-            settings, 'min-cols', 1, 20, 1
-        ));
-        colsGroup.add(_makeSpinRow(
-            _('Maximum columns (0 = automatic)'),
-            _('Caps the number of columns. With 0, the count is calculated automatically.'),
-            settings, 'max-cols', 0, 20, 1
-        ));
-
-        // Group: Keyboard shortcut
-        const shortcutGroup = new Adw.PreferencesGroup({
-            title: _('Keyboard Shortcut'),
-            description: _('Global shortcut to open and close the launcher.'),
-        });
-        layoutPage.add(shortcutGroup);
-
-        shortcutGroup.add(_makeShortcutRow(
-            _('Open launcher'),
-            _('Press "Set", then the key combination. Backspace clears it.'),
-            settings, 'toggle-launcher'
-        ));
-
-        // Reset button
+        resetButton.connect('clicked', () => this._confirmReset());
         const resetGroup = new Adw.PreferencesGroup();
-        layoutPage.add(resetGroup);
+        resetGroup.add(resetButton);
+        page.add(resetGroup);
 
-        const resetRow = new Adw.ActionRow({
-            title: _('Reset to defaults'),
-            subtitle: _('Restore all parameters to their original values.'),
-        });
-        const resetBtn = new Gtk.Button({
-            label: _('Reset'),
-            valign: Gtk.Align.CENTER,
-            css_classes: ['destructive-action'],
-        });
-        resetBtn.connect('clicked', () => _resetToDefaults(window, settings));
-        resetRow.add_suffix(resetBtn);
-        resetGroup.add(resetRow);
-
-        // ── Page: Filters ─────────────────────────────────────────────────────
-        const filtersPage = new Adw.PreferencesPage({
-            title: _('Filters'),
-            icon_name: 'edit-find-symbolic',
-        });
-        window.add(filtersPage);
-
-        _buildHiddenAppsSection(filtersPage, settings);
-
-        // ── Page: Donate ──────────────────────────────────────────────────────
-        const donatePage = new Adw.PreferencesPage({
-            title: _('Support'),
-            icon_name: 'emblem-favorite-symbolic',
-        });
-        window.add(donatePage);
-
-        _buildDonatePage(donatePage);
+        return page;
     }
-}
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+    _createHiddenAppsGroup() {
+        const group = new Adw.PreferencesGroup({
+            title: _('Hidden Apps'),
+            description: _('Use the exact name, or * for any characters. "Libre*" hides all of LibreOffice'),
+        });
 
-/**
- * Creates an Adw.SpinRow bound to an integer GSettings key.
- */
-function _makeSpinRow(title, subtitle, settings, key, min, max, step) {
-    const row = new Adw.SpinRow({
-        title,
-        subtitle,
-        adjustment: new Gtk.Adjustment({
-            lower: min,
-            upper: max,
-            step_increment: step,
-            page_increment: step * 5,
-        }),
-    });
-    settings.bind(key, row, 'value', 0 /* GET | SET */);
-    return row;
-}
+        const entryRow = new Adw.EntryRow({
+            title: _('Add App Name or Pattern'),
+            show_apply_button: true,
+        });
+        entryRow.connect('apply', () => {
+            const pattern = entryRow.text.trim();
+            const patterns = this._settings.get_strv('hidden-apps');
+            if (pattern && !patterns.includes(pattern))
+                this._settings.set_strv('hidden-apps', [...patterns, pattern]);
+            entryRow.text = '';
+        });
+        group.add(entryRow);
 
-/**
- * Creates an Adw.SwitchRow bound to a boolean GSettings key.
- */
-function _makeSwitchRow(title, subtitle, settings, key) {
-    const row = new Adw.SwitchRow({title, subtitle});
-    settings.bind(key, row, 'active', 0 /* GET | SET */);
-    return row;
-}
+        let rows = [];
+        this._watch('hidden-apps', () => {
+            rows.forEach(row => group.remove(row));
+            rows = this._settings.get_strv('hidden-apps').map(pattern => {
+                const row = new Adw.ActionRow({title: pattern, use_markup: false});
+                row.add_suffix(this._createIconButton('user-trash-symbolic', _('Remove'), () =>
+                    this._settings.set_strv('hidden-apps',
+                        this._settings.get_strv('hidden-apps').filter(p => p !== pattern))));
+                group.add(row);
+                return row;
+            });
+        });
 
-/**
- * Creates an Adw.ComboRow bound to a string GSettings key.
- * @param {Array<{value:string, label:string}>} choices
- */
-function _makeComboRow(title, subtitle, settings, key, choices) {
-    const model = new Gtk.StringList();
-    choices.forEach(c => model.append(c.label));
+        return group;
+    }
 
-    const row = new Adw.ComboRow({title, subtitle, model});
+    _confirmReset() {
+        const dialog = new Adw.AlertDialog({
+            heading: _('Restore Default Settings?'),
+            body: _('Every Kiwi Launcher setting will be reset to its default value. This cannot be undone.'),
+            default_response: 'cancel',
+            close_response: 'cancel',
+        });
+        dialog.add_response('cancel', _('Cancel'));
+        dialog.add_response('reset', _('Restore Defaults'));
+        dialog.set_response_appearance('reset', Adw.ResponseAppearance.DESTRUCTIVE);
+        dialog.connect('response::reset', () =>
+            this._settings.settings_schema.list_keys().forEach(key => this._settings.reset(key)));
+        dialog.present(this._window);
+    }
 
-    // Set initial selection
-    const current = settings.get_string(key);
-    const idx = choices.findIndex(c => c.value === current);
-    if (idx >= 0) row.set_selected(idx);
+    // Rows
 
-    // Persist changes
-    row.connect('notify::selected', () => {
-        const selected = choices[row.get_selected()];
-        if (selected) settings.set_string(key, selected.value);
-    });
+    /** Entry for a theme icon name or an image file, with a file chooser. */
+    _createIconRow() {
+        const row = new Adw.EntryRow({
+            title: _('Custom Icon Name or File'),
+            show_apply_button: true,
+        });
+        row.connect('apply', () => this._settings.set_string('dock-icon', row.text.trim()));
+        this._watch('dock-icon', () => {
+            row.text = this._settings.get_string('dock-icon');
+        });
 
-    // Keep in sync if changed externally
-    settings.connect(`changed::${key}`, () => {
-        const val = settings.get_string(key);
-        const i = choices.findIndex(c => c.value === val);
-        if (i >= 0 && row.get_selected() !== i) row.set_selected(i);
-    });
+        row.add_suffix(this._createIconButton('document-open-symbolic', _('Choose Image'), () => {
+            const filter = new Gtk.FileFilter({name: _('Images')});
+            filter.add_mime_type('image/*');
+            const dialog = new Gtk.FileDialog({default_filter: filter});
+            dialog.open(this._window, null, (_dialog, result) => {
+                try {
+                    const file = dialog.open_finish(result);
+                    this._settings.set_string('dock-icon', file.get_path());
+                } catch (e) {
+                    if (!e.matches(Gtk.DialogError, Gtk.DialogError.DISMISSED))
+                        throw e;
+                }
+            });
+        }));
+        return row;
+    }
 
-    return row;
-}
+    _createShortcutRow() {
+        const row = new Adw.ActionRow({
+            title: _('Keyboard Shortcut'),
+            subtitle: _('Opens and closes the launcher'),
+            activatable: true,
+        });
+        const label = new Gtk.Label({css_classes: ['dim-label']});
+        const clearButton = this._createIconButton('edit-clear-symbolic', _('Clear Shortcut'), () =>
+            this._settings.set_strv('toggle-launcher', []));
+        row.add_suffix(label);
+        row.add_suffix(clearButton);
+        row.connect('activated', () => this._captureShortcut());
 
-/**
- * Creates an Adw.EntryRow for an icon name or image path, with a file picker.
- */
-function _makeIconRow(title, settings, key) {
-    const row = new Adw.EntryRow({
-        title,
-        text: settings.get_string(key),
-        show_apply_button: true,
-    });
-    row.connect('apply', () => settings.set_string(key, row.get_text().trim()));
-    settings.connect(`changed::${key}`, () => {
-        const val = settings.get_string(key);
-        if (row.get_text() !== val) row.set_text(val);
-    });
+        this._watch('toggle-launcher', () => {
+            const [accelerator] = this._settings.get_strv('toggle-launcher');
+            clearButton.visible = !!accelerator;
+            label.label = accelerator
+                ? Gtk.accelerator_get_label(...Gtk.accelerator_parse(accelerator).slice(1))
+                : _('Disabled');
+        });
+        return row;
+    }
 
-    const browseBtn = new Gtk.Button({
-        icon_name: 'document-open-symbolic',
-        valign: Gtk.Align.CENTER,
-        css_classes: ['flat'],
-        tooltip_text: _('Choose image file'),
-    });
-    browseBtn.connect('clicked', () => {
-        const filter = new Gtk.FileFilter({name: _('Images')});
-        filter.add_mime_type('image/svg+xml');
-        filter.add_mime_type('image/png');
-        filter.add_mime_type('image/jpeg');
-        filter.add_mime_type('image/webp');
+    /** Stores the next key combination as the shortcut. */
+    _captureShortcut() {
+        const toolbarView = new Adw.ToolbarView({
+            content: new Adw.StatusPage({
+                icon_name: 'preferences-desktop-keyboard-shortcuts-symbolic',
+                title: _('Press a Shortcut'),
+                description: _('Esc to cancel, Backspace to disable'),
+                css_classes: ['compact'],
+            }),
+        });
+        toolbarView.add_top_bar(new Adw.HeaderBar());
+        const dialog = new Adw.Dialog({
+            title: _('Set Shortcut'),
+            content_width: 420,
+            content_height: 260,
+            child: toolbarView,
+        });
 
-        const dialog = new Gtk.FileDialog({default_filter: filter});
-        dialog.open(row.get_root(), null, (_d, res) => {
-            let file;
-            try {
-                file = dialog.open_finish(res);
-            } catch (_e) {
-                return; // dismissed
+        const controller = new Gtk.EventControllerKey({
+            propagation_phase: Gtk.PropagationPhase.CAPTURE,
+        });
+        controller.connect('key-pressed', (_controller, keyval, keycode, state) => {
+            const mask = state & Gtk.accelerator_get_default_mod_mask();
+
+            if (mask === 0 && keyval === Gdk.KEY_Escape) {
+                dialog.close();
+            } else if (mask === 0 && keyval === Gdk.KEY_BackSpace) {
+                this._settings.set_strv('toggle-launcher', []);
+                dialog.close();
+            } else if (Gtk.accelerator_valid(keyval, mask)) {
+                // False for modifier keys on their own
+                this._settings.set_strv('toggle-launcher',
+                    [Gtk.accelerator_name_with_keycode(null, keyval, keycode, mask)]);
+                dialog.close();
             }
-            settings.set_string(key, file.get_path());
+            return Gdk.EVENT_STOP;
         });
-    });
-    row.add_suffix(browseBtn);
-    return row;
-}
-
-/**
- * Creates an Adw.SpinRow bound to a double GSettings key.
- * Displays two decimal places.
- */
-function _makeDoubleSpinRow(title, subtitle, settings, key, min, max, step) {
-    const row = new Adw.SpinRow({
-        title,
-        subtitle,
-        digits: 2,
-        adjustment: new Gtk.Adjustment({
-            lower: min,
-            upper: max,
-            step_increment: step,
-            page_increment: step * 5,
-        }),
-    });
-    settings.bind(key, row, 'value', 0 /* GET | SET */);
-    return row;
-}
-
-/**
- * Creates an Adw.ActionRow that displays and captures a keyboard shortcut
- * stored in an 'as' GSettings key (GNOME keybindings are string arrays).
- */
-function _makeShortcutRow(title, subtitle, settings, key) {
-    const row = new Adw.ActionRow({title, subtitle});
-
-    const shortcutLabel = new Gtk.ShortcutLabel({
-        valign: Gtk.Align.CENTER,
-        disabled_text: _('Disabled'),
-    });
-
-    const syncLabel = () => {
-        const val = settings.get_strv(key);
-        shortcutLabel.set_accelerator(val.length > 0 ? val[0] : '');
-    };
-    syncLabel();
-    settings.connect(`changed::${key}`, syncLabel);
-
-    const setBtn = new Gtk.Button({
-        label: _('Set'),
-        valign: Gtk.Align.CENTER,
-    });
-    setBtn.connect('clicked', () => _captureShortcut(row, settings, key));
-
-    row.add_suffix(shortcutLabel);
-    row.add_suffix(setBtn);
-    return row;
-}
-
-/**
- * Opens a modal dialog that captures the next key combination and stores it.
- * Escape cancels; Backspace clears the shortcut.
- */
-function _captureShortcut(parentRow, settings, key) {
-    const dialog = new Adw.Window({
-        modal: true,
-        transient_for: parentRow.get_root(),
-        default_width: 420,
-        default_height: 180,
-    });
-
-    const status = new Adw.StatusPage({
-        title: _('Set Shortcut'),
-        description: _('Press the desired combination.\nEsc to cancel · Backspace to clear.'),
-        icon_name: 'preferences-desktop-keyboard-shortcuts-symbolic',
-    });
-    dialog.set_content(status);
-
-    const controller = new Gtk.EventControllerKey();
-    controller.connect('key-pressed', (_c, keyval, keycode, state) => {
-        const mask = state & Gtk.accelerator_get_default_mod_mask();
-
-        if (keyval === Gdk.KEY_Escape && mask === 0) {
-            dialog.close();
-            return Gdk.EVENT_STOP;
-        }
-        if (keyval === Gdk.KEY_BackSpace && mask === 0) {
-            settings.set_strv(key, []);
-            dialog.close();
-            return Gdk.EVENT_STOP;
-        }
-
-        // Ignore presses of modifier keys on their own.
-        if (Gtk.accelerator_valid(keyval, mask)) {
-            const accel = Gtk.accelerator_name_with_keycode(null, keyval, keycode, mask);
-            settings.set_strv(key, [accel]);
-            dialog.close();
-            return Gdk.EVENT_STOP;
-        }
-
-        return Gdk.EVENT_STOP;
-    });
-    dialog.add_controller(controller);
-
-    dialog.present();
-}
-
-/**
- * Builds the "Hidden Apps" section inside the Filters page.
- *
- * Layout:
- *   ┌─ Hidden Apps ──────────────────────────────────────────────┐
- *   │ [entry row]  Add pattern…                          [apply] │
- *   │ [Logs]                                                 [🗑] │
- *   │ [Libre*]                                               [🗑] │
- *   └────────────────────────────────────────────────────────────┘
- *
- * The entry row stays at the top; pattern rows are appended below it
- * and rebuilt whenever the GSettings 'hidden-apps' key changes.
- */
-function _buildHiddenAppsSection(page, settings) {
-    const group = new Adw.PreferencesGroup({
-        title: _('Hidden Apps'),
-        description: _(
-            'Enter an exact name or a wildcard pattern (*) to hide apps from the grid.\n' +
-            'Examples: "Logs" hides the Logs app; "Libre*" hides the entire LibreOffice suite.'
-        ),
-    });
-    page.add(group);
-
-    // ── Entry row (always first) ──────────────────────────────────────────────
-    const entryRow = new Adw.EntryRow({
-        title: _('Add pattern (e.g. Logs, Libre*)'),
-        show_apply_button: true,
-    });
-    group.add(entryRow);
-
-    entryRow.connect('apply', () => {
-        const text = entryRow.get_text().trim();
-        if (!text) return;
-        const current = settings.get_strv('hidden-apps');
-        if (!current.includes(text))
-            settings.set_strv('hidden-apps', [...current, text]);
-        entryRow.set_text('');
-    });
-
-    // ── Dynamic pattern rows (rebuilt on every settings change) ───────────────
-    const patternRows = [];
-
-    function syncRows() {
-        for (const r of patternRows)
-            group.remove(r);
-        patternRows.length = 0;
-
-        for (const pattern of settings.get_strv('hidden-apps')) {
-            const row = new Adw.ActionRow({title: pattern});
-
-            const delBtn = new Gtk.Button({
-                icon_name: 'user-trash-symbolic',
-                valign: Gtk.Align.CENTER,
-                css_classes: ['flat'],
-                tooltip_text: _('Remove'),
-            });
-            delBtn.connect('clicked', () => {
-                const cur = settings.get_strv('hidden-apps');
-                settings.set_strv('hidden-apps', cur.filter(p => p !== pattern));
-            });
-
-            row.add_suffix(delBtn);
-            row.set_activatable_widget(delBtn);
-            group.add(row);
-            patternRows.push(row);
-        }
+        dialog.add_controller(controller);
+        dialog.present(this._window);
     }
 
-    syncRows();
-    settings.connect('changed::hidden-apps', syncRows);
-}
+    _createSpinRow(key, lower, upper, step, title, subtitle = '') {
+        const row = new Adw.SpinRow({
+            title,
+            subtitle,
+            digits: step < 1 ? 2 : 0,
+            adjustment: new Gtk.Adjustment({
+                lower,
+                upper,
+                step_increment: step,
+                page_increment: step * 5,
+            }),
+        });
+        this._bind(key, row, 'value');
+        return row;
+    }
 
-/**
- * Builds the donation page using an Adw.StatusPage as the centrepiece.
- * The "Buy Me a Coffee" button opens buymeacoffee.com/Gilsonf in the
- * default browser via Gio.AppInfo.launch_default_for_uri().
- */
-function _buildDonatePage(page) {
-    const DONATE_URL = 'https://www.buymeacoffee.com/Gilsonf';
+    _createLinkRow(title, uri) {
+        const row = new Adw.ActionRow({title, activatable: true});
+        row.add_suffix(new Gtk.Image({gicon: this._getIcon('external-link-symbolic')}));
+        row.connect('activated', () => this._openUri(uri));
+        return row;
+    }
 
-    // ── Status page (hero area) ───────────────────────────────────────────────
-    const status = new Adw.StatusPage({
-        title: _('Support Compact Launcher'),
-        description: _(
-            'Compact Launcher is free and open source, built and\n' +
-            'maintained in spare time. If it has made your GNOME\n' +
-            'desktop a little better, a coffee goes a long way! ☕'
-        ),
-        icon_name: 'emblem-favorite-symbolic',
-        vexpand: true,
-    });
+    _createIconButton(iconName, tooltip, callback) {
+        const button = new Gtk.Button({
+            icon_name: iconName,
+            tooltip_text: tooltip,
+            valign: Gtk.Align.CENTER,
+            css_classes: ['flat'],
+        });
+        button.connect('clicked', callback);
+        return button;
+    }
 
-    // ── Donate button ─────────────────────────────────────────────────────────
-    const donateBtn = new Gtk.Button({
-        label: _('Buy Me a Coffee'),
-        halign: Gtk.Align.CENTER,
-        css_classes: ['suggested-action', 'pill'],
-        margin_top: 8,
-    });
-    donateBtn.connect('clicked', () => {
-        try {
-            Gio.AppInfo.launch_default_for_uri(DONATE_URL, null);
-        } catch (e) {
-            console.error('[CompactLauncher] Could not open donation URL', e);
-        }
-    });
+    _createGroup(title, description, ...rows) {
+        const group = new Adw.PreferencesGroup({title, description});
+        rows.forEach(row => group.add(row));
+        return group;
+    }
 
-    // ── "No pressure" note ────────────────────────────────────────────────────
-    const noteLabel = new Gtk.Label({
-        label: _('No account needed · Secure payment via Buy Me a Coffee'),
-        halign: Gtk.Align.CENTER,
-        margin_top: 12,
-        css_classes: ['dim-label', 'caption'],
-    });
+    _createCard(...rows) {
+        return this._createGroup('', null, ...rows);
+    }
 
-    // Wrap in a box and attach to the status page child slot
-    const box = new Gtk.Box({
-        orientation: Gtk.Orientation.VERTICAL,
-        spacing: 0,
-        halign: Gtk.Align.CENTER,
-    });
-    box.append(donateBtn);
-    box.append(noteLabel);
-    status.set_child(box);
+    // Helpers
 
-    // ── Group: other ways to help ─────────────────────────────────────────────
-    const helpGroup = new Adw.PreferencesGroup({
-        title: _('Other ways to help'),
-        margin_top: 0,
-    });
+    _bind(key, object, property) {
+        this._settings.bind(key, object, property, Gio.SettingsBindFlags.DEFAULT);
+    }
 
-    const githubRow = new Adw.ActionRow({
-        title: _('Star the project on GitHub'),
-        subtitle: _('Visibility helps the extension reach more users.'),
-        activatable: true,
-    });
-    githubRow.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
-    githubRow.connect('activated', () => {
-        try {
-            Gio.AppInfo.launch_default_for_uri(
-                'https://github.com/gilson-fonsaca/compact-launcher', null);
-        } catch (e) {}
-    });
+    /** Runs the callback now and whenever the key changes. */
+    _watch(key, callback) {
+        this._handlers.push(this._settings.connect(`changed::${key}`, callback));
+        callback();
+    }
 
-    const bugRow = new Adw.ActionRow({
-        title: _('Report a bug or suggest a feature'),
-        subtitle: _('Open an issue on the GitHub repository.'),
-        activatable: true,
-    });
-    bugRow.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
-    bugRow.connect('activated', () => {
-        try {
-            Gio.AppInfo.launch_default_for_uri(
-                'https://github.com/gilson-fonsaca/compact-launcher/issues', null);
-        } catch (e) {}
-    });
+    _getIcon(name) {
+        return new Gio.FileIcon({file: this.dir.resolve_relative_path(`icons/${name}.svg`)});
+    }
 
-    helpGroup.add(githubRow);
-    helpGroup.add(bugRow);
-
-    // ── Layout: status page + help group inside a scrollable preferences page ─
-    // Adw.PreferencesPage uses a Gtk.ScrolledWindow internally, so we add a
-    // wrapping group that contains the status page as a custom widget.
-    const heroGroup = new Adw.PreferencesGroup();
-
-    // Adw.PreferencesGroup.add() expects a Gtk.Widget; StatusPage qualifies.
-    heroGroup.add(status);
-
-    page.add(heroGroup);
-    page.add(helpGroup);
-}
-
-/**
- * Resets all settings keys to their schema-defined defaults and shows a toast
- * that can undo it.
- */
-function _resetToDefaults(window, settings) {
-    const keys = [
-        'animation-time',
-        'icon-size', 'cell-width', 'cell-height',
-        'col-spacing', 'row-spacing',
-        'show-dock-icon', 'dock-icon',
-        'popup-width', 'popup-height', 'grid-margin-px', 'background-opacity',
-        'top-fraction', 'bottom-fraction',
-        'min-cols', 'max-cols',
-        'hide-show-apps-button', 'dock-position', 'dock-slot',
-        'hidden-apps', 'recent-apps',
-        'toggle-launcher',
-    ];
-    // null for keys that were already at their default
-    const changed = keys
-        .map(key => [key, settings.get_user_value(key)])
-        .filter(([, value]) => value !== null);
-    for (const [key] of changed)
-        settings.reset(key);
-
-    const toast = new Adw.Toast({
-        title: _('Settings reset to defaults'),
-        button_label: _('Undo'),
-    });
-    toast.connect('button-clicked', () => {
-        for (const [key, value] of changed)
-            settings.set_value(key, value);
-    });
-    window.add_toast(toast);
+    _openUri(uri) {
+        new Gtk.UriLauncher({uri}).launch(this._window, null, null);
+    }
 }

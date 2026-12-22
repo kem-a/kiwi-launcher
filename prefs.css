@@ -1,0 +1,32 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Arnis Kemlers
+ *
+ * Kiwi Launcher: styles for the About page, as in Kiwi and Kiwi Menu
+ */
+
+.kiwi-launcher-version-button,
+.kiwi-launcher-sponsor-button {
+    padding: 6px 14px;
+    min-height: 0;
+    border-radius: 999px;
+    border: none;
+    background-color: alpha(@accent_bg_color, 0.18);
+    color: @accent_color;
+    font-weight: 600;
+}
+
+.kiwi-launcher-version-button {
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.kiwi-launcher-version-button:hover,
+.kiwi-launcher-sponsor-button:hover {
+    background-color: alpha(@accent_bg_color, 0.26);
+}
+
+.kiwi-launcher-version-button:active,
+.kiwi-launcher-sponsor-button:active {
+    background-color: alpha(@accent_bg_color, 0.34);
+}

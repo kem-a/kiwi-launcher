@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only. Copyright (C) 2026 Arnis Kemlers -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9a6b3f"/>
+      <stop offset="1" stop-color="#5f3d20"/>
+    </linearGradient>
+    <radialGradient id="flesh">
+      <stop offset="0.3" stop-color="#c9e265"/>
+      <stop offset="0.75" stop-color="#8cc63f"/>
+      <stop offset="1" stop-color="#5f9e27"/>
+    </radialGradient>
+  </defs>
+  <circle cx="64" cy="64" r="60" fill="url(#skin)"/>
+  <circle cx="64" cy="64" r="54" fill="#dcec9a"/>
+  <circle cx="64" cy="64" r="52" fill="url(#flesh)"/>
+  <path d="M91.0 64.0L112.0 64.0M88.9 74.3L108.3 82.4M83.1 83.1L97.9 97.9M74.3 88.9L82.4 108.3M64.0 91.0L64.0 112.0M53.7 88.9L45.6 108.3M44.9 83.1L30.1 97.9M39.1 74.3L19.7 82.4M37.0 64.0L16.0 64.0M39.1 53.7L19.7 45.6M44.9 44.9L30.1 30.1M53.7 39.1L45.6 19.7M64.0 37.0L64.0 16.0M74.3 39.1L82.4 19.7M83.1 44.9L97.9 30.1M88.9 53.7L108.3 45.6" stroke="#e4f2a8" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+  <g fill="#2b2413">
+    <ellipse cx="101.76" cy="71.51" rx="3.3" ry="1.7" transform="rotate(11.25 101.76 71.51)"/>
+    <ellipse cx="98.09" cy="86.78" rx="3.3" ry="1.7" transform="rotate(33.75 98.09 86.78)"/>
+    <ellipse cx="85.39" cy="96.01" rx="3.3" ry="1.7" transform="rotate(56.25 85.39 96.01)"/>
+    <ellipse cx="72.00" cy="104.21" rx="3.3" ry="1.7" transform="rotate(78.75 72.00 104.21)"/>
+    <ellipse cx="56.49" cy="101.76" rx="3.3" ry="1.7" transform="rotate(101.25 56.49 101.76)"/>
+    <ellipse cx="41.22" cy="98.09" rx="3.3" ry="1.7" transform="rotate(123.75 41.22 98.09)"/>
+    <ellipse cx="31.99" cy="85.39" rx="3.3" ry="1.7" transform="rotate(146.25 31.99 85.39)"/>
+    <ellipse cx="23.79" cy="72.00" rx="3.3" ry="1.7" transform="rotate(168.75 23.79 72.00)"/>
+    <ellipse cx="26.24" cy="56.49" rx="3.3" ry="1.7" transform="rotate(191.25 26.24 56.49)"/>
+    <ellipse cx="29.91" cy="41.22" rx="3.3" ry="1.7" transform="rotate(213.75 29.91 41.22)"/>
+    <ellipse cx="42.61" cy="31.99" rx="3.3" ry="1.7" transform="rotate(236.25 42.61 31.99)"/>
+    <ellipse cx="56.00" cy="23.79" rx="3.3" ry="1.7" transform="rotate(258.75 56.00 23.79)"/>
+    <ellipse cx="71.51" cy="26.24" rx="3.3" ry="1.7" transform="rotate(281.25 71.51 26.24)"/>
+    <ellipse cx="86.78" cy="29.91" rx="3.3" ry="1.7" transform="rotate(303.75 86.78 29.91)"/>
+    <ellipse cx="96.01" cy="42.61" rx="3.3" ry="1.7" transform="rotate(326.25 96.01 42.61)"/>
+    <ellipse cx="104.21" cy="56.00" rx="3.3" ry="1.7" transform="rotate(348.75 104.21 56.00)"/>
+  </g>
+  <circle cx="64" cy="64" r="28" fill="#f6f9de"/>
+  <g fill="#4f8a1f">
+    <rect x="45.5" y="45.5" width="10" height="10" rx="3"/>
+    <rect x="59" y="45.5" width="10" height="10" rx="3"/>
+    <rect x="72.5" y="45.5" width="10" height="10" rx="3"/>
+    <rect x="45.5" y="59" width="10" height="10" rx="3"/>
+    <rect x="59" y="59" width="10" height="10" rx="3"/>
+    <rect x="72.5" y="59" width="10" height="10" rx="3"/>
+    <rect x="45.5" y="72.5" width="10" height="10" rx="3"/>
+    <rect x="59" y="72.5" width="10" height="10" rx="3"/>
+    <rect x="72.5" y="72.5" width="10" height="10" rx="3"/>
+  </g>
+</svg>
