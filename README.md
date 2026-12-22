@@ -98,7 +98,7 @@ The script disables the extension, clears all saved preferences, and removes the
 | `Tab` / `Shift+Tab` | Move between search, settings, categories and apps |
 | Type | Search apps by name |
 | `Enter` | Launch the focused app, or the first match |
-| Click `…` | Open the settings |
+| Click the gear | Open the settings |
 | `Esc` | Close the launcher |
 | Click outside the popup | Close the launcher (any monitor) |
 

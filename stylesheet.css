@@ -9,6 +9,7 @@
  * – Colours are those of the stock Shell theme (Adwaita): popup menu for the
  *   box, icon button for the chips, flat icon button for tiles and "more".
  * – The popup background is set in JS (POPUP_COLORS), as its opacity is a setting.
+ * – The popup shadow is set in JS (POPUP_SHADOWS), as Blur my Shell overrides it here.
  * – Everything else (icon sizes, spacing, border-radius, animations) is
  *   defined here.
  */
@@ -22,19 +23,16 @@
 
 .compact-launcher.dark {
     border: 1px solid #424247;
-    box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
     color: #ffffff;
 }
 
 .compact-launcher.light {
     border: 1px solid #e6e6eb;
-    box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.05);
     color: #222226;
 }
 
 .compact-launcher.high-contrast {
     border: 1px solid rgba(255, 255, 255, 0.5);
-    box-shadow: none;
 }
 
 /* ── Header: search field ─────────────────────────────────────────────────── */
@@ -161,6 +159,13 @@
     background-color: st-mix(st-lighten(st-mix(#ffffff, #1a1a1a, 9%), 8%), #ffffff, 87%);
 }
 
+/* ── Scrollbar ────────────────────────────────────────────────────────────── */
+
+.compact-launcher-scroll StScrollBar {
+    /* Keeps the handle clear of the rounded popup corner */
+    padding-bottom: 16px;
+}
+
 /* ── App grid container ───────────────────────────────────────────────────── */
 
 .compact-launcher-grid {
@@ -184,9 +189,9 @@
     transition-timing-function: ease-out;
 }
 
-/* Same shadow as Kiwi puts on Nautilus icons */
+/* St barely blurs a 1px radius, so a smaller shadow is not visible */
 .compact-launcher-app-icon StIcon {
-    icon-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+    icon-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
 }
 
 .high-contrast .compact-launcher-app-icon StIcon {

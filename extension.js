@@ -96,6 +96,18 @@ const POPUP_COLORS = {
     'dark high-contrast': '26, 26, 26',
 };
 
+// Popup shadow per theme (as in Superbar). Set inline, as Blur my Shell's
+// stylesheet forces "box-shadow: none" on BLUR_CLASS actors.
+const POPUP_SHADOWS = {
+    'dark': '0 4px 12px 0 rgba(0, 0, 0, 0.22)',
+    'light': '0 4px 12px 0 rgba(0, 0, 0, 0.14)',
+    'dark high-contrast': 'none',
+};
+
+// Scrollbar fade-out in ms, as in GTK (gtkscrolledwindow.c)
+const SCROLLBAR_FADE_DELAY = 2000;
+const SCROLLBAR_FADE_TIME = 1000;
+
 // Blur my Shell blurs behind actors that carry this class
 const BLUR_CLASS = 'bms-popup-blur-target';
 
@@ -271,16 +283,17 @@ class CompactLauncherPopup {
         this._buildCategoryStrip();
 
         // ── Scroll view ───────────────────────────────────────────────────────
-        // EXTERNAL keeps the content scrollable without showing a scrollbar.
         this._scrollView = new St.ScrollView({
             style_class: 'compact-launcher-scroll',
             enable_mouse_scrolling: true,
+            overlay_scrollbars: true,
             hscrollbar_policy: St.PolicyType.NEVER,
-            vscrollbar_policy: St.PolicyType.EXTERNAL,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
             x_expand: true,
             y_expand: true,
         });
         this._popup.add_child(this._scrollView);
+        this._setupScrollbarFade();
 
         // ── Recently used row + grid ──────────────────────────────────────────
         this._recentBox = this._makeGrid();
@@ -305,6 +318,34 @@ class CompactLauncherPopup {
         this._gridViewport.add_child(this._gridBox);
         this._gridViewport.add_child(this._noResults);
         this._scrollView.set_child(this._gridViewport);
+    }
+
+    // Same behaviour as GTK overlay scrollbars (Nautilus etc.): shown on pointer
+    // motion or scrolling, faded out when idle, kept while the pointer is on it.
+    _setupScrollbarFade() {
+        const {vadjustment} = this._scrollView;
+        const bar = this._scrollView.get_children().find(c => c.adjustment === vadjustment);
+        bar.set({opacity: 0, track_hover: true});
+
+        const reveal = () => {
+            bar.remove_transition('opacity');
+            bar.opacity = 255;
+            if (bar.hover)
+                return;
+            bar.ease({
+                opacity: 0,
+                delay: SCROLLBAR_FADE_DELAY,
+                duration: SCROLLBAR_FADE_TIME,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                animationRequired: true,
+            });
+        };
+        this._scrollView.connect('motion-event', () => {
+            reveal();
+            return Clutter.EVENT_PROPAGATE;
+        });
+        vadjustment.connect('notify::value', reveal);
+        bar.connect('notify::hover', reveal);
     }
 
     _makeSeparator() {
@@ -352,7 +393,7 @@ class CompactLauncherPopup {
 
         const moreButton = new St.Button({
             style_class: 'compact-launcher-more',
-            icon_name: 'view-more-horizontal-symbolic',
+            icon_name: 'emblem-system-symbolic',
             accessible_name: 'Settings',
             can_focus: true,
             track_hover: true,
@@ -715,7 +756,8 @@ class CompactLauncherPopup {
             this._popup.style_class =
                 `compact-launcher ${theme}${opacity < 100 ? ` ${BLUR_CLASS}` : ''}`;
             this._popup.set_style(
-                `background-color: rgba(${POPUP_COLORS[theme]}, ${opacity / 100});`);
+                `background-color: rgba(${POPUP_COLORS[theme]}, ${opacity / 100}); ` +
+                `box-shadow: ${POPUP_SHADOWS[theme]};`);
             this._popup.set_size(popupW, popupMaxH);
 
             const colSpacing = this._settings.get_int('col-spacing');
@@ -1323,7 +1365,7 @@ export default class CompactLauncherExtension extends Extension {
         const settings = this.getSettings();
         this._settings = settings;
 
-        this._launcher = new CompactLauncherPopup(settings, () => this.openPreferences());
+        this._launcher = new CompactLauncherPopup(settings, () => this._showPreferences());
         this._syncDashButton();
         settings.connectObject(
             'changed::show-dock-icon', () => this._syncDashButton(),
@@ -1340,6 +1382,14 @@ export default class CompactLauncherExtension extends Extension {
             Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
             () => this._launcher.toggle()
         );
+    }
+
+    // The Shell allows one extension settings window at a time and does not raise it
+    _showPreferences() {
+        const prefsWindow = global.display.get_tab_list(Meta.TabList.NORMAL_ALL, null)
+            .find(w => w.get_wm_class() === 'org.gnome.Shell.Extensions');
+        if (prefsWindow) Main.activateWindow(prefsWindow);
+        else             this.openPreferences();
     }
 
     _syncDashButton() {
