@@ -49,16 +49,19 @@ const SCROLLBAR_FADE_TIME = 1000;
 // Blur my Shell blurs behind actors that carry this class
 const BLUR_CLASS = 'bms-popup-blur-target';
 
-// Filter label → freedesktop.org categories. An app may match several filters.
+// Filter label → freedesktop.org categories, labelled as in the GNOME
+// applications menu. An app may match several filters.
 const CATEGORIES = [
-    ['Utilities', ['Utility', 'System', 'Settings']],
-    ['Productivity & Finance', ['Office', 'Finance', 'WordProcessor', 'Spreadsheet', 'Presentation']],
-    ['Developer Tools', ['Development']],
-    ['Social', ['InstantMessaging', 'Chat', 'IRCClient', 'Email', 'VideoConference']],
-    ['Information & Reading', ['WebBrowser', 'News', 'Documentation', 'Dictionary', 'Education', 'Science', 'Maps']],
-    ['Entertainment', ['AudioVideo', 'Audio', 'Video']],
-    ['Creativity', ['Graphics', 'AudioVideoEditing']],
+    ['Accessories', ['Utility']],
+    ['Education', ['Education']],
     ['Games', ['Game']],
+    ['Graphics', ['Graphics']],
+    ['Internet', ['Network']],
+    ['Office', ['Office', 'Finance', 'WordProcessor', 'Spreadsheet', 'Presentation']],
+    ['Programming', ['Development']],
+    ['Science', ['Science']],
+    ['Sound & Video', ['AudioVideo', 'Audio', 'Video']],
+    ['System Tools', ['System', 'Settings']],
 ];
 const OTHER_CATEGORY = 'Other';
 
