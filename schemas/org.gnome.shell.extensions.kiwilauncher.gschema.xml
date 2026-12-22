@@ -78,14 +78,14 @@
     <!-- Popup dimensions -->
 
     <key name="popup-width" type="i">
-      <default>960</default>
+      <default>860</default>
       <summary>Popup width (px)</summary>
       <description>Popup width in pixels.</description>
       <range min="200" max="3840"/>
     </key>
 
     <key name="popup-height" type="i">
-      <default>864</default>
+      <default>610</default>
       <summary>Max popup height (px)</summary>
       <description>Maximum popup height in pixels. The actual height may be smaller if the bottom-fraction gap is reached first.</description>
       <range min="200" max="2160"/>
@@ -115,7 +115,7 @@
     </key>
 
     <key name="bottom-fraction" type="d">
-      <default>0.12</default>
+      <default>0.25</default>
       <summary>Bottom gap (monitor fraction)</summary>
       <description>Primary position anchor: the popup bottom edge is placed this far from the monitor bottom (above the dock). e.g. 0.12 = 12%.</description>
       <range min="0.0" max="0.5"/>
