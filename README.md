@@ -7,7 +7,7 @@
 
 A small app launcher that pops up above the dock. Search, categories and your recent apps in one place.
 
-<img src="images/preview.webp" alt="Kiwi Launcher in light and dark style" />
+<img src="screenshots/1_light.png" alt="Kiwi Launcher in light style" />
 
 ## Features
 
