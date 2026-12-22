@@ -243,7 +243,7 @@
 /* App name label */
 
 .kiwi-launcher-app-label {
-    font-size: 1em;
+    font-size: 0.9em;
     text-align: center;
     padding-top: 5px;
     /* colour intentionally omitted, it inherits from .kiwi-launcher */
