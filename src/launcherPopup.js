@@ -84,8 +84,8 @@ function fold(text) {
 /** One application tile: icon and label. */
 const AppIcon = GObject.registerClass(
 class KiwiLauncherAppIcon extends St.Button {
-    _init(appInfo, iconSize, cellHeight) {
-        super._init({
+    constructor(appInfo, iconSize, cellHeight) {
+        super({
             style_class: 'kiwi-launcher-app-icon',
             can_focus: true,
             track_hover: true,
@@ -580,8 +580,7 @@ export class LauncherPopup {
     }
 
     _queueFocusSync() {
-        if (this._focusIdleId)
-            return;
+        this._cancelFocusSync();
         this._focusIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             this._focusIdleId = 0;
             if (this._isOpen)
@@ -714,6 +713,7 @@ export class LauncherPopup {
         Shell.AppSystem.get_default().disconnectObject(this);
         Shell.WindowTracker.get_default().disconnectObject(this);
         Main.overview.disconnectObject(this);
+        this._privacySettings = null;
 
         this._releaseFocus();
 

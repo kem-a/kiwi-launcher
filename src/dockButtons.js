@@ -194,7 +194,7 @@ export class DockButtons {
     // Lets the dock finish what it is doing first
     _queueSync() {
         if (this._syncId)
-            return;
+            GLib.source_remove(this._syncId);
         this._syncId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             this._syncId = 0;
             this._sync();
