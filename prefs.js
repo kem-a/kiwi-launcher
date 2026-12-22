@@ -241,7 +241,7 @@ export default class CompactLauncherPreferences extends ExtensionPreferences {
             valign: Gtk.Align.CENTER,
             css_classes: ['destructive-action'],
         });
-        resetBtn.connect('clicked', () => _resetToDefaults(settings));
+        resetBtn.connect('clicked', () => _resetToDefaults(window, settings));
         resetRow.add_suffix(resetBtn);
         resetGroup.add(resetRow);
 
@@ -540,7 +540,7 @@ function _buildHiddenAppsSection(page, settings) {
 
 /**
  * Builds the donation page using an Adw.StatusPage as the centrepiece.
- * The "Buy me a coffee" button opens buymeacoffee.com/Gilsonf in the
+ * The "Buy Me a Coffee" button opens buymeacoffee.com/Gilsonf in the
  * default browser via Gio.AppInfo.launch_default_for_uri().
  */
 function _buildDonatePage(page) {
@@ -560,7 +560,7 @@ function _buildDonatePage(page) {
 
     // ── Donate button ─────────────────────────────────────────────────────────
     const donateBtn = new Gtk.Button({
-        label: _('☕  Buy me a coffee'),
+        label: _('Buy Me a Coffee'),
         halign: Gtk.Align.CENTER,
         css_classes: ['suggested-action', 'pill'],
         margin_top: 8,
@@ -639,9 +639,10 @@ function _buildDonatePage(page) {
 }
 
 /**
- * Resets all settings keys to their schema-defined defaults.
+ * Resets all settings keys to their schema-defined defaults and shows a toast
+ * that can undo it.
  */
-function _resetToDefaults(settings) {
+function _resetToDefaults(window, settings) {
     const keys = [
         'animation-time',
         'icon-size', 'cell-width', 'cell-height',
@@ -654,6 +655,20 @@ function _resetToDefaults(settings) {
         'hidden-apps', 'recent-apps',
         'toggle-launcher',
     ];
-    for (const key of keys)
+    // null for keys that were already at their default
+    const changed = keys
+        .map(key => [key, settings.get_user_value(key)])
+        .filter(([, value]) => value !== null);
+    for (const [key] of changed)
         settings.reset(key);
+
+    const toast = new Adw.Toast({
+        title: _('Settings reset to defaults'),
+        button_label: _('Undo'),
+    });
+    toast.connect('button-clicked', () => {
+        for (const [key, value] of changed)
+            settings.set_value(key, value);
+    });
+    window.add_toast(toast);
 }

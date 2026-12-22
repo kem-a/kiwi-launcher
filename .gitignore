@@ -6,4 +6,4 @@ samples
 *.log
 locale
 *.compiled
-todo.md
+docs/

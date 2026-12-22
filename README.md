@@ -30,7 +30,7 @@ If this extension helps you, consider buying me a coffee:
 - **Multi-monitor** — one launcher button per dock, popup opens on the active monitor
 - **Hidden apps filter** — exclude apps by exact name or wildcard pattern (e.g. `Libre*`)
 - **Fully configurable** — all layout and appearance parameters editable via a settings window
-- **Automatic theming**: dark and light looks follow the GNOME Dark Style setting
+- **Automatic theming**: dark, light and high contrast looks follow GNOME Shell
 - **Wayland compatible** — no X11 APIs used
 
 ---
@@ -95,6 +95,7 @@ The script disables the extension, clears all saved preferences, and removes the
 |---|---|
 | Click the grid icon in the dock | Toggle the launcher |
 | `↑ ↓ ← →` | Navigate the icon grid |
+| `Tab` / `Shift+Tab` | Move between search, settings, categories and apps |
 | Type | Search apps by name |
 | `Enter` | Launch the focused app, or the first match |
 | Click `…` | Open the settings |

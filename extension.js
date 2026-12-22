@@ -88,8 +88,13 @@ const MAX_RECENT_APPS = 20;
 const GRID_PADDING = 20;   // px, horizontal padding of .compact-launcher-grid
 const TILE_PADDING = 8;    // px, vertical padding of .compact-launcher-app-icon
 
-// Popup background RGB per theme, combined with the background-opacity setting
-const POPUP_COLORS = {dark: '32, 32, 32', light: '136, 136, 136'};
+// Popup background RGB per theme (as .popup-menu-content in the stock Shell
+// theme), combined with the background-opacity setting
+const POPUP_COLORS = {
+    'dark': '54, 54, 58',
+    'light': '250, 250, 251',
+    'dark high-contrast': '26, 26, 26',
+};
 
 // Blur my Shell blurs behind actors that carry this class
 const BLUR_CLASS = 'bms-popup-blur-target';
@@ -131,6 +136,7 @@ class CompactLauncherAppIcon extends St.Button {
             style_class: 'compact-launcher-app-icon',
             can_focus: true,
             reactive: true,
+            track_hover: true,
             // Width is set in _fillGrid() so the columns span the popup.
             style: `min-height: ${cellHeight - 2 * TILE_PADDING}px;`,
         });
@@ -162,6 +168,7 @@ class CompactLauncherAppIcon extends St.Button {
         });
         label.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
         box.add_child(label);
+        this.label_actor = label;
     }
 });
 
@@ -256,6 +263,8 @@ class CompactLauncherPopup {
         this._popup.layout_manager.orientation = Clutter.Orientation.VERTICAL;
         // Handled here rather than on the stage, where the overview grabs Escape first
         this._popup.connectObject('key-press-event', this._onKeyPress.bind(this), this);
+        // Tab and Shift+Tab move through all controls
+        global.focus_manager.add_group(this._popup);
 
         this._buildHeader();
         this._popup.add_child(this._makeSeparator());
@@ -277,6 +286,14 @@ class CompactLauncherPopup {
         this._recentBox = this._makeGrid();
         this._recentSeparator = this._makeSeparator();
         this._gridBox = this._makeGrid();
+        this._noResults = new St.Label({
+            text: 'No results',
+            style_class: 'compact-launcher-no-results',
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+            y_expand: true,
+            visible: false,
+        });
 
         // St.ScrollView requires a StScrollable direct child; St.BoxLayout qualifies.
         this._gridViewport = new St.BoxLayout({
@@ -286,6 +303,7 @@ class CompactLauncherPopup {
         this._gridViewport.add_child(this._recentBox);
         this._gridViewport.add_child(this._recentSeparator);
         this._gridViewport.add_child(this._gridBox);
+        this._gridViewport.add_child(this._noResults);
         this._scrollView.set_child(this._gridViewport);
     }
 
@@ -442,7 +460,10 @@ class CompactLauncherPopup {
         icon.searchName = _fold(info.get_name() ?? '');
         icon.filterLabels = _getFilterLabels(info);
         // Also emitted for Enter and Space on the focused icon
-        icon.connectObject('clicked', () => this._launchApp(info), this);
+        icon.connectObject(
+            'clicked', () => this._launchApp(info),
+            'key-focus-in', () => ensureActorVisibleInScrollView(this._scrollView, icon),
+            this);
         return icon;
     }
 
@@ -467,6 +488,10 @@ class CompactLauncherPopup {
             });
             chip.connect('clicked', () =>
                 this._setCategory(this._category === label ? null : label));
+            chip.connect('key-focus-in', () => {
+                const {x1, x2} = chip.get_allocation_box();
+                this._chipScroll.hadjustment.clamp_page(x1 - GRID_PADDING, x2 + GRID_PADDING);
+            });
             this._chipBox.add_child(chip);
         }
         this._setCategory(this._category);
@@ -535,6 +560,8 @@ class CompactLauncherPopup {
         const showRecent = !filtered && this._recentIcons.length > 0;
         this._recentBox.visible = showRecent;
         this._recentSeparator.visible = showRecent;
+        this._gridBox.visible = icons.length > 0;
+        this._noResults.visible = icons.length === 0;
 
         this._rows = [
             ...this._fillGrid(this._recentBox, showRecent ? this._recentIcons : []),
@@ -565,11 +592,6 @@ class CompactLauncherPopup {
 
     // ── Keyboard navigation ───────────────────────────────────────────────────
 
-    _focusIcon(icon) {
-        icon.grab_key_focus();
-        ensureActorVisibleInScrollView(this._scrollView, icon);
-    }
-
     _moveFocus(symbol) {
         const focus = global.stage.key_focus;
         const row = this._rows.findIndex(r => r.includes(focus));
@@ -577,20 +599,20 @@ class CompactLauncherPopup {
         // Not on an icon yet: only Down enters the grid
         if (row < 0) {
             if (symbol === Clutter.KEY_Down && this._rows.length > 0)
-                this._focusIcon(this._rows[0][0]);
+                this._rows[0][0].grab_key_focus();
             return;
         }
 
         if (symbol === Clutter.KEY_Left || symbol === Clutter.KEY_Right) {
             const icons = this._rows.flat();
             const next = icons[icons.indexOf(focus) + (symbol === Clutter.KEY_Right ? 1 : -1)];
-            if (next) this._focusIcon(next);
+            if (next) next.grab_key_focus();
         } else if (symbol === Clutter.KEY_Up && row === 0) {
             this._entry.grab_key_focus();
         } else {
             const target = this._rows[row + (symbol === Clutter.KEY_Down ? 1 : -1)];
             const col = this._rows[row].indexOf(focus);
-            if (target) this._focusIcon(target[Math.min(col, target.length - 1)]);
+            if (target) target[Math.min(col, target.length - 1)].grab_key_focus();
         }
     }
 
@@ -687,9 +709,9 @@ class CompactLauncherPopup {
         console.debug(`[CompactLauncher] open() monitor=${monitor.index} popupW=${popupW} gridW=${gridW} appsPerRow=${appsPerRow} popupMaxH=${popupMaxH}`);
 
         try {
-            const isDark = St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_DARK;
-            const theme = isDark ? 'dark' : 'light';
-            const opacity = this._settings.get_int('background-opacity');
+            const highContrast = St.Settings.get().high_contrast;
+            const theme = highContrast ? 'dark high-contrast' : Main.getStyleVariant();
+            const opacity = highContrast ? 100 : this._settings.get_int('background-opacity');
             this._popup.style_class =
                 `compact-launcher ${theme}${opacity < 100 ? ` ${BLUR_CLASS}` : ''}`;
             this._popup.set_style(
@@ -835,6 +857,7 @@ class CompactLauncherPopup {
         this._overlay.disconnectObject(this);
         this._popup.disconnectObject(this);
         this._releaseFocus();
+        global.focus_manager.remove_group(this._popup);
 
         this._popup.remove_all_transitions();
         this._popup.get_parent()?.remove_child(this._popup);
@@ -859,6 +882,7 @@ class CompactLauncherPopup {
         this._chipScroll = null;
         this._chipBox = null;
         this._recentSeparator = null;
+        this._noResults = null;
         this._overlay.destroy();
         this._overlay = null;
     }
