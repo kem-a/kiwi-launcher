@@ -239,7 +239,6 @@ class CompactLauncherPopup {
         // so the click that triggered open() cannot immediately close it.
         this._overlay = new St.Widget({
             reactive: false,
-            style_class: 'compact-launcher-overlay',
         });
         this._overlay.connectObject('button-press-event', () => {
             this.close();
@@ -647,7 +646,6 @@ class CompactLauncherPopup {
         // Stop any in-flight close animation so its onComplete does not remove
         // the popup from the stage after we just re-added it.
         this._popup.remove_all_transitions();
-        this._overlay.remove_all_transitions();
 
         // Use the monitor under the current pointer position
         let monitor;
@@ -751,12 +749,6 @@ class CompactLauncherPopup {
             // No overshooting mode here: opacity wraps around past 255 and flashes
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         });
-        this._overlay.set_opacity(0);
-        this._overlay.ease({
-            opacity: 255,
-            duration: this._settings.get_int('animation-time'),
-            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-        });
 
         if (this._openTimeoutId) {
             GLib.source_remove(this._openTimeoutId);
@@ -806,11 +798,6 @@ class CompactLauncherPopup {
                 }
             },
         });
-        this._overlay.ease({
-            opacity: 0,
-            duration: animTime,
-            mode: Clutter.AnimationMode.EASE_IN_QUAD,
-        });
     }
 
     // The stage must not keep focus on an actor that is closed or destroyed
@@ -850,7 +837,6 @@ class CompactLauncherPopup {
         this._releaseFocus();
 
         this._popup.remove_all_transitions();
-        this._overlay.remove_all_transitions();
         this._popup.get_parent()?.remove_child(this._popup);
         this._overlay.get_parent()?.remove_child(this._overlay);
 
