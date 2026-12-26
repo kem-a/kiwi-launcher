@@ -1,5 +1,7 @@
 # <img width="48" height="48" alt="Kiwi Launcher logo" src="icons/kiwi-launcher.svg" /> Kiwi Launcher
 
+[![Install on GNOME Extensions](https://img.shields.io/badge/Install_on-GNOME_Extensions-blue?logo=gnome)](https://extensions.gnome.org/extension/12475/kiwi-launcher/)
+[![EGO downloads](https://img.shields.io/gnome-extensions/dt/kiwilauncher@kemma?label=EGO%20downloads)](https://extensions.gnome.org/extension/12475/kiwi-launcher/)
 ![Shell 48-51](https://img.shields.io/badge/GNOME_Shell-48%E2%80%9351-informational?logo=gnome)
 [![License](https://img.shields.io/github/license/kem-a/kiwi-launcher)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/kem-a/kiwi-launcher?semver)](https://github.com/kem-a/kiwi-launcher/releases/latest)
